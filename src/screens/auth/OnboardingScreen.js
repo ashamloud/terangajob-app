@@ -1,0 +1,262 @@
+// ===========================================
+// OnboardingScreen.js — TerangaJob
+// Écran de bienvenue au premier lancement
+// ===========================================
+
+import React, { useState, useRef } from 'react';
+import {
+    View,
+    Text,
+    StyleSheet,
+    Dimensions,
+    FlatList,
+    TouchableOpacity,
+    Animated,
+} from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import colors from '../../constants/colors';
+
+const { width } = Dimensions.get('window');
+
+const SLIDES = [
+    {
+        id: '1',
+        icon: 'briefcase-check',
+        title: 'Bienvenue sur TerangaJob',
+        titleWo: 'Dalal ak jàmm ci TerangaJob',
+        subtitle: 'La marketplace de services n°1 au Sénégal. Trouvez des prestataires ou proposez vos compétences.',
+        subtitleWo: 'Marketplace bu gëna mag ci Senegaal. Seet kilifi wala jox sa xam-xam.',
+        color: colors.primary,
+    },
+    {
+        id: '2',
+        icon: 'magnify',
+        title: 'Trouvez des tâches',
+        titleWo: 'Seet liggéey',
+        subtitle: 'Parcourez les offres, postulez en un clic, et commencez à travailler dès maintenant.',
+        subtitleWo: 'Xool liggeey yi, postuler ci ab klik, te tàmbali liggéey leegi.',
+        color: colors.accent,
+    },
+    {
+        id: '3',
+        icon: 'shield-check',
+        title: 'Paiement sécurisé',
+        titleWo: 'Fey bu katt',
+        subtitle: 'Orange Money, Wave… Vos paiements sont protégés par notre système escrow.',
+        subtitleWo: 'Orange Money, Wave… Say fey ñu ko aar ak escrow.',
+        color: colors.success,
+    },
+];
+
+const ONBOARDING_KEY = '@terangajob_onboarding_done';
+
+const OnboardingScreen = ({ navigation }) => {
+    const [currentIndex, setCurrentIndex] = useState(0);
+    const flatListRef = useRef(null);
+    const scrollX = useRef(new Animated.Value(0)).current;
+
+    const handleNext = () => {
+        if (currentIndex < SLIDES.length - 1) {
+            flatListRef.current?.scrollToIndex({ index: currentIndex + 1 });
+            setCurrentIndex(currentIndex + 1);
+        } else {
+            completeOnboarding();
+        }
+    };
+
+    const handleSkip = () => {
+        completeOnboarding();
+    };
+
+    const completeOnboarding = async () => {
+        try {
+            await AsyncStorage.setItem(ONBOARDING_KEY, 'true');
+        } catch (_) { }
+        navigation.replace('Login');
+    };
+
+    const onViewableItemsChanged = useRef(({ viewableItems }) => {
+        if (viewableItems.length > 0) {
+            setCurrentIndex(viewableItems[0].index || 0);
+        }
+    }).current;
+
+    const renderSlide = ({ item }) => (
+        <View style={[styles.slide, { width }]}>
+            <View style={[styles.iconCircle, { backgroundColor: item.color + '18' }]}>
+                <MaterialCommunityIcons name={item.icon} size={72} color={item.color} />
+            </View>
+            <Text style={styles.slideTitle}>{item.title}</Text>
+            <Text style={styles.slideSubtitle}>{item.subtitle}</Text>
+        </View>
+    );
+
+    const isLast = currentIndex === SLIDES.length - 1;
+
+    return (
+        <View style={styles.container}>
+            <StatusBar style="dark" />
+
+            {/* Skip */}
+            {!isLast && (
+                <TouchableOpacity style={styles.skipButton} onPress={handleSkip}>
+                    <Text style={styles.skipText}>Passer</Text>
+                </TouchableOpacity>
+            )}
+
+            {/* Slides */}
+            <FlatList
+                ref={flatListRef}
+                data={SLIDES}
+                keyExtractor={(item) => item.id}
+                renderItem={renderSlide}
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                onScroll={Animated.event(
+                    [{ nativeEvent: { contentOffset: { x: scrollX } } }],
+                    { useNativeDriver: false }
+                )}
+                onViewableItemsChanged={onViewableItemsChanged}
+                viewabilityConfig={{ viewAreaCoveragePercentThreshold: 50 }}
+            />
+
+            {/* Dots + Button */}
+            <View style={styles.footer}>
+                <View style={styles.dots}>
+                    {SLIDES.map((_, index) => {
+                        const inputRange = [
+                            (index - 1) * width,
+                            index * width,
+                            (index + 1) * width,
+                        ];
+                        const dotWidth = scrollX.interpolate({
+                            inputRange,
+                            outputRange: [8, 24, 8],
+                            extrapolate: 'clamp',
+                        });
+                        const dotOpacity = scrollX.interpolate({
+                            inputRange,
+                            outputRange: [0.3, 1, 0.3],
+                            extrapolate: 'clamp',
+                        });
+                        return (
+                            <Animated.View
+                                key={index}
+                                style={[
+                                    styles.dot,
+                                    {
+                                        width: dotWidth,
+                                        opacity: dotOpacity,
+                                        backgroundColor: colors.primary,
+                                    },
+                                ]}
+                            />
+                        );
+                    })}
+                </View>
+
+                <TouchableOpacity style={styles.nextButton} onPress={handleNext}>
+                    {isLast ? (
+                        <Text style={styles.nextButtonText}>Commencer</Text>
+                    ) : (
+                        <MaterialCommunityIcons name="arrow-right" size={24} color={colors.white} />
+                    )}
+                </TouchableOpacity>
+            </View>
+        </View>
+    );
+};
+
+// Vérifier si l'onboarding a déjà été vu
+export const hasSeenOnboarding = async () => {
+    try {
+        const value = await AsyncStorage.getItem(ONBOARDING_KEY);
+        return value === 'true';
+    } catch (_) {
+        return false;
+    }
+};
+
+const styles = StyleSheet.create({
+    container: {
+        flex: 1,
+        backgroundColor: colors.white,
+    },
+    skipButton: {
+        position: 'absolute',
+        top: 54,
+        right: 20,
+        zIndex: 10,
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+    },
+    skipText: {
+        fontSize: 15,
+        fontWeight: '600',
+        color: colors.textSecondary,
+    },
+    slide: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 40,
+    },
+    iconCircle: {
+        width: 140,
+        height: 140,
+        borderRadius: 70,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 40,
+    },
+    slideTitle: {
+        fontSize: 28,
+        fontWeight: '800',
+        color: colors.textPrimary,
+        textAlign: 'center',
+        marginBottom: 16,
+    },
+    slideSubtitle: {
+        fontSize: 16,
+        color: colors.textSecondary,
+        textAlign: 'center',
+        lineHeight: 24,
+    },
+    footer: {
+        paddingHorizontal: 20,
+        paddingBottom: 40,
+        alignItems: 'center',
+    },
+    dots: {
+        flexDirection: 'row',
+        marginBottom: 30,
+        gap: 6,
+    },
+    dot: {
+        height: 8,
+        borderRadius: 4,
+    },
+    nextButton: {
+        backgroundColor: colors.primary,
+        width: '100%',
+        height: 56,
+        borderRadius: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+        shadowColor: colors.primary,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3,
+        shadowRadius: 8,
+        elevation: 6,
+    },
+    nextButtonText: {
+        fontSize: 17,
+        fontWeight: '700',
+        color: colors.white,
+    },
+});
+
+export default OnboardingScreen;

@@ -1,0 +1,287 @@
+// ===========================================
+// CreateTaskScreen.js — TerangaJob
+// Formulaire de création d'une tâche
+// ===========================================
+
+import React, { useState } from 'react';
+import {
+    View, Text, StyleSheet, ScrollView, TouchableOpacity,
+    Alert, ActivityIndicator, Switch,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import colors from '../../constants/colors';
+import Input from '../../components/ui/Input';
+import Button from '../../components/ui/Button';
+import CategoryPicker from '../../components/CategoryPicker';
+import { useAuth } from '../../contexts/AuthContext';
+import { createTask } from '../../services/taskService';
+import regions from '../../constants/regions';
+
+const BUDGET_TYPES = [
+    { id: 'fixed', label: 'Fixe' },
+    { id: 'hourly', label: 'À l\'heure' },
+    { id: 'negotiable', label: 'Négociable' },
+];
+
+import { useTheme } from '../../contexts/ThemeContext';
+
+const CreateTaskScreen = ({ navigation }) => {
+    const { user } = useAuth();
+    const { colors } = useTheme(); // On récupère les couleurs du thème actuel
+    const [step, setStep] = useState(1); // 1: Infos, 2: Localisation, 3: Budget
+    const [loading, setLoading] = useState(false);
+
+    const [form, setForm] = useState({
+        title: '',
+        description: '',
+        category: null,
+        budget: '',
+        budgetType: 'fixed',
+        region: '',
+        ville: '',
+        isUrgent: false,
+    });
+    const [errors, setErrors] = useState({});
+
+    // On génère les styles dynamiquement
+    const styles = getStyles(colors);
+
+    const update = (key, value) => {
+        setForm((prev) => ({ ...prev, [key]: value }));
+        if (errors[key]) setErrors((prev) => ({ ...prev, [key]: '' }));
+    };
+
+    const validateStep1 = () => {
+        const e = {};
+        if (!form.title.trim()) e.title = 'Le titre est obligatoire';
+        if (form.title.length > 100) e.title = 'Titre trop long (max 100 caractères)';
+        if (!form.category) e.category = 'Choisissez une catégorie';
+        setErrors(e);
+        return Object.keys(e).length === 0;
+    };
+
+    const validateStep2 = () => {
+        const e = {};
+        if (!form.region) e.region = 'La région est obligatoire';
+        setErrors(e);
+        return Object.keys(e).length === 0;
+    };
+
+    const handleSubmit = async () => {
+        if (form.budgetType !== 'negotiable' && !form.budget) {
+            setErrors({ budget: 'Entrez un montant ou choisissez "Négociable"' });
+            return;
+        }
+        setLoading(true);
+        const result = await createTask(user.uid, {
+            ...form,
+            budget: form.budgetType === 'negotiable' ? 0 : parseFloat(form.budget) || 0,
+        });
+        setLoading(false);
+        if (result.success) {
+            Alert.alert(
+                'Tâche publiée ! 🎉',
+                'Votre tâche est maintenant visible par les prestataires.',
+                [{ text: 'OK', onPress: () => navigation.navigate('Home') }]
+            );
+        } else {
+            Alert.alert('Erreur', result.error || 'Impossible de créer la tâche.');
+        }
+    };
+
+    return (
+        <SafeAreaView style={styles.container} edges={['top']}>
+            {/* Header */}
+            <View style={styles.header}>
+                <TouchableOpacity onPress={() => (step > 1 ? setStep(s => s - 1) : navigation.goBack())} style={styles.backBtn}>
+                    <MaterialCommunityIcons name="arrow-left" size={24} color={colors.textPrimary} />
+                </TouchableOpacity>
+                <Text style={styles.headerTitle}>Publier une tâche</Text>
+                <View style={{ width: 40 }} />
+            </View>
+
+            {/* Indicateur de progression */}
+            <View style={styles.progressRow}>
+                {[1, 2, 3].map((s) => (
+                    <View key={s} style={[styles.progressStep, step >= s && styles.progressStepActive]}>
+                        <Text style={[styles.progressLabel, step >= s && styles.progressLabelActive]}>
+                            {s === 1 ? 'Infos' : s === 2 ? 'Lieu' : 'Budget'}
+                        </Text>
+                    </View>
+                ))}
+            </View>
+
+            <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>
+                {step === 1 && (
+                    <>
+                        <Text style={styles.stepTitle}>Décrivez votre tâche</Text>
+                        <Input
+                            label="Titre de la tâche *"
+                            placeholder="Ex: Livraison de colis à Dakar"
+                            value={form.title}
+                            onChangeText={(v) => update('title', v)}
+                            error={errors.title}
+                            maxLength={100}
+                        />
+                        <Input
+                            label="Description (facultatif)"
+                            placeholder="Décrivez les détails, exigences particulières..."
+                            value={form.description}
+                            onChangeText={(v) => update('description', v)}
+                            multiline
+                            numberOfLines={4}
+                        />
+                        <Text style={styles.fieldLabel}>Catégorie *</Text>
+                        {errors.category ? <Text style={styles.errorText}>{errors.category}</Text> : null}
+                        <CategoryPicker
+                            mode="grid"
+                            selected={form.category}
+                            onSelect={(c) => update('category', c)}
+                            showAll={false}
+                            style={{ marginBottom: 16 }}
+                        />
+                        <View style={styles.urgentRow}>
+                            <View style={{ flex: 1 }}>
+                                <Text style={styles.urgentLabel}>Tâche urgente</Text>
+                                <Text style={styles.urgentDesc}>Mise en avant prioritaire</Text>
+                            </View>
+                            <Switch
+                                value={form.isUrgent}
+                                onValueChange={(v) => update('isUrgent', v)}
+                                trackColor={{ false: colors.divider, true: colors.primaryLight }}
+                                thumbColor={form.isUrgent ? colors.primary : colors.white}
+                            />
+                        </View>
+                    </>
+                )}
+
+                {step === 2 && (
+                    <>
+                        <Text style={styles.stepTitle}>Où se situe la tâche ?</Text>
+                        <Text style={styles.fieldLabel}>Région *</Text>
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
+                            {(regions || []).map((r) => (
+                                <TouchableOpacity
+                                    key={r.id || r.name}
+                                    style={[styles.regionChip, form.region === (r.name || r) && styles.regionChipSelected]}
+                                    onPress={() => update('region', r.name || r)}
+                                >
+                                    <Text style={[styles.regionChipText, form.region === (r.name || r) && styles.regionChipTextSelected]}>
+                                        {r.name || r}
+                                    </Text>
+                                </TouchableOpacity>
+                            ))}
+                        </ScrollView>
+                        {errors.region ? <Text style={styles.errorText}>{errors.region}</Text> : null}
+                        <Input
+                            label="Ville / Quartier (facultatif)"
+                            placeholder="Ex: Plateau, HLM, Parcelles..."
+                            value={form.ville}
+                            onChangeText={(v) => update('ville', v)}
+                        />
+                    </>
+                )}
+
+                {step === 3 && (
+                    <>
+                        <Text style={styles.stepTitle}>Quel est votre budget ?</Text>
+                        <Text style={styles.fieldLabel}>Type de budget</Text>
+                        <View style={styles.budgetTypeRow}>
+                            {BUDGET_TYPES.map((bt) => (
+                                <TouchableOpacity
+                                    key={bt.id}
+                                    style={[styles.budgetTypeBtn, form.budgetType === bt.id && styles.budgetTypeBtnSelected]}
+                                    onPress={() => update('budgetType', bt.id)}
+                                >
+                                    <Text style={[styles.budgetTypeText, form.budgetType === bt.id && styles.budgetTypeTextSelected]}>
+                                        {bt.label}
+                                    </Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+                        {form.budgetType !== 'negotiable' && (
+                            <Input
+                                label="Montant (FCFA) *"
+                                placeholder="Ex: 15000"
+                                value={form.budget}
+                                onChangeText={(v) => update('budget', v)}
+                                keyboardType="numeric"
+                                error={errors.budget}
+                                icon="cash"
+                            />
+                        )}
+                        {form.budgetType === 'negotiable' && (
+                            <View style={styles.negotiableInfo}>
+                                <MaterialCommunityIcons name="handshake" size={24} color={colors.accent} />
+                                <Text style={styles.negotiableText}>
+                                    Le budget sera discuté directement avec le prestataire.
+                                </Text>
+                            </View>
+                        )}
+                    </>
+                )}
+            </ScrollView>
+
+            {/* Action buttons */}
+            <View style={styles.footer}>
+                {step < 3 ? (
+                    <Button
+                        title="Continuer"
+                        onPress={() => {
+                            if (step === 1 && validateStep1()) setStep(2);
+                            else if (step === 2 && validateStep2()) setStep(3);
+                        }}
+                        icon="arrow-right"
+                        fullWidth
+                    />
+                ) : (
+                    <Button
+                        title="Publier la tâche"
+                        onPress={handleSubmit}
+                        loading={loading}
+                        icon="check-circle"
+                        fullWidth
+                    />
+                )}
+            </View>
+        </SafeAreaView>
+    );
+};
+
+const getStyles = (colors) => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    header: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+        paddingHorizontal: 16, paddingVertical: 12,
+        backgroundColor: colors.white, borderBottomWidth: 1, borderBottomColor: colors.divider,
+    },
+    backBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+    headerTitle: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
+    progressRow: { flexDirection: 'row', backgroundColor: colors.white, paddingHorizontal: 16, paddingBottom: 12 },
+    progressStep: { flex: 1, alignItems: 'center', paddingVertical: 8, borderBottomWidth: 3, borderBottomColor: colors.border },
+    progressStepActive: { borderBottomColor: colors.primary },
+    progressLabel: { fontSize: 12, fontWeight: '600', color: colors.textLight },
+    progressLabelActive: { color: colors.primary },
+    scroll: { flex: 1 },
+    stepTitle: { fontSize: 18, fontWeight: '800', color: colors.textPrimary, marginBottom: 20 },
+    fieldLabel: { fontSize: 14, fontWeight: '600', color: colors.textPrimary, marginBottom: 8 },
+    errorText: { fontSize: 12, color: colors.error, marginBottom: 8 },
+    urgentRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white, padding: 14, borderRadius: 12, marginTop: 8 },
+    urgentLabel: { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
+    urgentDesc: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+    regionChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1.5, borderColor: colors.border, marginRight: 8, backgroundColor: colors.white },
+    regionChipSelected: { borderColor: colors.primary, backgroundColor: colors.primarySurface },
+    regionChipText: { fontSize: 13, color: colors.textSecondary, fontWeight: '500' },
+    regionChipTextSelected: { color: colors.primary, fontWeight: '700' },
+    budgetTypeRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
+    budgetTypeBtn: { flex: 1, paddingVertical: 12, borderRadius: 10, borderWidth: 1.5, borderColor: colors.border, alignItems: 'center', backgroundColor: colors.white },
+    budgetTypeBtnSelected: { borderColor: colors.primary, backgroundColor: colors.primarySurface },
+    budgetTypeText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
+    budgetTypeTextSelected: { color: colors.primary },
+    negotiableInfo: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.white, padding: 16, borderRadius: 12 },
+    negotiableText: { flex: 1, fontSize: 14, color: colors.textSecondary, lineHeight: 20 },
+    footer: { padding: 16, backgroundColor: colors.white, borderTopWidth: 1, borderTopColor: colors.divider },
+});
+
+export default CreateTaskScreen;
