@@ -114,7 +114,7 @@ const TaskDetailScreen = ({ route, navigation }) => {
     };
 
     const handleAcceptCandidate = async (application) => {
-        const profile = applicants[application.applicantId];
+        const candidateName = application.applicantName || 'ce candidat';
         const isNegotiable = task.budgetType === 'negotiable';
 
         const performAccept = async (finalPrice = null) => {
@@ -143,7 +143,7 @@ const TaskDetailScreen = ({ route, navigation }) => {
         if (isNegotiable) {
             Alert.prompt(
                 'Prix convenu',
-                `Veuillez entrer le montant final convenu avec ${profile?.prenom || 'ce candidat'} (en FCFA) :`,
+                `Veuillez entrer le montant final convenu avec ${candidateName} (en FCFA) :`,
                 [
                     { text: 'Annuler', style: 'cancel' },
                     {
@@ -164,7 +164,7 @@ const TaskDetailScreen = ({ route, navigation }) => {
 
         Alert.alert(
             'Accepter ce candidat ?',
-            `Voulez-vous assigner "${task.title}" à ${profile?.prenom || 'ce candidat'} ?`,
+            `Voulez-vous assigner "${task.title}" à ${candidateName} ?`,
             [
                 { text: 'Annuler', style: 'cancel' },
                 { text: 'Accepter', onPress: () => performAccept() },
@@ -358,7 +358,9 @@ const TaskDetailScreen = ({ route, navigation }) => {
                 reviewerName={`${userData?.prenom || ''} ${userData?.nom || ''}`.trim()}
                 reviewerPhotoURL={userData?.photoURL || ''}
                 targetId={user?.uid === task?.clientId ? task?.assignedTo : task?.clientId}
-                targetName={user?.uid === task?.clientId ? (applicants[task?.assignedTo]?.prenom || 'le prestataire') : (client?.prenom || 'le client')}
+                targetName={user?.uid === task?.clientId
+                    ? (applications.find(a => a.applicantId === task?.assignedTo)?.applicantName || 'le prestataire')
+                    : (client?.prenom || 'le client')}
             />
         </SafeAreaView>
     );

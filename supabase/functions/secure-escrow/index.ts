@@ -36,7 +36,7 @@ serve(async (req) => {
             case 'create_escrow': {
                 if (callerUid !== clientId) throw new Error('Action non autorisée')
 
-                await db.runTransaction(async (transaction) => {
+                const escrowId = await db.runTransaction(async (transaction) => {
                     const clientRef = db.collection('users').doc(clientId)
                     const clientSnap = await transaction.get(clientRef)
                     if (!clientSnap.exists) throw new Error('Client introuvable')
@@ -52,8 +52,11 @@ serve(async (req) => {
                     })
 
                     transaction.update(clientRef, { walletBalance: admin.firestore.FieldValue.increment(-amount) })
+
+                    return escrowRef.id
                 })
-                return new Response(JSON.stringify({ success: true }), { status: 200 })
+
+                return new Response(JSON.stringify({ success: true, escrowId }), { status: 200 })
             }
 
             case 'release_escrow': {

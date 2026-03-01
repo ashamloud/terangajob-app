@@ -17,7 +17,8 @@ import {
     serverTimestamp,
     increment,
 } from 'firebase/firestore';
-import { db, auth, supabaseConfig } from '../../firebaseConfig';
+import { db, auth, functions, supabaseConfig } from '../../firebaseConfig';
+import { httpsCallable } from 'firebase/functions';
 import { notifyUser } from './notificationService';
 
 const SECURE_FUNCTIONS_URL = `${supabaseConfig.url}/functions/v1`;
@@ -122,7 +123,7 @@ export const createEscrow = async (clientId, providerId, taskId, amount) => {
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || 'Erreur serveur');
 
-        return { success: true };
+        return { success: true, escrowId: result.escrowId };
     } catch (error) {
         console.error('[paymentService] Erreur createEscrow (Supabase):', error);
         return { success: false, error: error.message };

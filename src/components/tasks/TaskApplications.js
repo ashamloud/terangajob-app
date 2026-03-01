@@ -10,7 +10,6 @@ const TaskApplications = ({
     isOwner,
     task,
     applications,
-    applicants,
     loadingApps,
     onAccept,
     onReject,
@@ -21,8 +20,8 @@ const TaskApplications = ({
     if (!isOwner) return null;
 
     // Filtrer les candidatures selon le statut de la tâche
-    const pendingApps = applications.filter(a => a.status === 'pending');
-    const acceptedApps = applications.filter(a => a.status === 'accepted');
+    const pendingApps = (applications || []).filter(a => a.status === 'pending');
+    const acceptedApps = (applications || []).filter(a => a.status === 'accepted');
 
     return (
         <View style={styles.container}>
@@ -43,7 +42,6 @@ const TaskApplications = ({
                         </View>
                     ) : (
                         pendingApps.map((app) => {
-                            const profile = applicants[app.applicantId];
                             return (
                                 <View key={app.id} style={[styles.applicantCard, { backgroundColor: colors.white, borderColor: colors.divider }]}>
                                     <TouchableOpacity
@@ -51,26 +49,25 @@ const TaskApplications = ({
                                         onPress={() => onNavigateToProfile(app.applicantId)}
                                     >
                                         <Avatar
-                                            photoURL={profile?.photoURL}
-                                            firstName={profile?.prenom}
-                                            lastName={profile?.nom}
+                                            photoURL={app.applicantPhotoURL}
+                                            firstName={app.applicantName || 'Utilisateur'}
                                             size={44}
                                         />
                                         <View style={styles.applicantInfo}>
                                             <Text style={[styles.applicantName, { color: colors.textPrimary }]}>
-                                                {profile?.prenom || ''} {profile?.nom || ''}
+                                                {app.applicantName || 'Candidat'}
                                             </Text>
                                             <View style={styles.applicantMeta}>
                                                 <MaterialCommunityIcons name="star" size={13} color={colors.accent} />
                                                 <Text style={[styles.applicantRating, { color: colors.accent }]}>
-                                                    {(profile?.rating || 0).toFixed(1)}
+                                                    {(app.applicantRating || 0).toFixed(1)}
                                                 </Text>
                                                 <Text style={[styles.applicantLocation, { color: colors.textLight }]}>
-                                                    • {profile?.ville || profile?.region || 'Sénégal'}
+                                                    • Sénégal
                                                 </Text>
                                             </View>
                                         </View>
-                                        {profile?.isVerified && (
+                                        {app.applicantVerified && (
                                             <MaterialCommunityIcons name="check-decagram" size={18} color={colors.verified} />
                                         )}
                                     </TouchableOpacity>
@@ -107,7 +104,6 @@ const TaskApplications = ({
                         {task.isMultiUser ? 'Prestataires assignés' : 'Candidat assigné'}
                     </Text>
                     {acceptedApps.map((app) => {
-                        const profile = applicants[app.applicantId];
                         return (
                             <View key={app.id} style={[styles.applicantCard, { backgroundColor: colors.white, borderColor: colors.success + '30' }]}>
                                 <TouchableOpacity
@@ -115,14 +111,13 @@ const TaskApplications = ({
                                     onPress={() => onNavigateToProfile(app.applicantId)}
                                 >
                                     <Avatar
-                                        photoURL={profile?.photoURL}
-                                        firstName={profile?.prenom}
-                                        lastName={profile?.nom}
+                                        photoURL={app.applicantPhotoURL}
+                                        firstName={app.applicantName || 'Utilisateur'}
                                         size={44}
                                     />
                                     <View style={styles.applicantInfo}>
                                         <Text style={[styles.applicantName, { color: colors.textPrimary }]}>
-                                            {profile?.prenom || ''} {profile?.nom || ''}
+                                            {app.applicantName || 'Candidat'}
                                         </Text>
                                         <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>
                                             <Badge label="Accepté" variant="success" size="sm" />
