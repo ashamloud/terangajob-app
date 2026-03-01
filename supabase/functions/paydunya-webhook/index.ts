@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-import admin from "https://esm.sh/firebase-admin@11.10.1?bundle"
+import admin from "npm:firebase-admin@11.10.1"
 
 // Initialisation Firebase Admin via variables d'environnement Supabase
 const serviceAccount = {
