@@ -13,7 +13,19 @@
       "node": "22.14.0",
       "distribution": "internal",
       "env": {
-        "NPM_CONFIG_LEGACY_PEER_DEPS": "true"
+        "NPM_CONFIG_LEGACY_PEER_DEPS": "true",
+        "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyDMYmAHIAizjkg9Wb8jVjRwS5yuLhaAHAo",
+        "EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN": "terangajob-f3024.firebaseapp.com",
+        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "terangajob-f3024",
+        "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "terangajob-f3024.firebasestorage.app",
+        "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "645022095119",
+        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:645022095119:web:5198cb3b03b020eb84907a",
+        "EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID": "G-2EM1JKLBNG",
+        "EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME": "djyx3wvp9",
+        "EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET": "teranga_preset",
+        "EXPO_PUBLIC_CLOUDINARY_API_KEY": "818771134377455",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://hazwqgnhrshbewqzwkhy.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhhendxZ25ocnNoYmV3cXp3a2h5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzIzMjM4ODIsImV4cCI6MjA4Nzg5OTg4Mn0.cbXk8xupekdAa5Tnj4Zn_uY2-oqPssBxXdOeaw_YbPY"
       },
       "android": {
         "buildType": "apk"
