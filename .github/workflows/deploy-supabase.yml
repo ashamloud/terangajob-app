@@ -3,7 +3,7 @@ name: Deploy Supabase Functions
 on:
   push:
     branches:
-      - main # Changez en 'master' si c'est le nom de votre branche principale
+      - master
     paths:
       - 'supabase/functions/**'
 
