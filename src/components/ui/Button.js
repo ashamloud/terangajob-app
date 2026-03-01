@@ -1,8 +1,3 @@
-// ===========================================
-// Composant Button — TerangaJob
-// Bouton réutilisable avec plusieurs variantes
-// ===========================================
-
 import React from 'react';
 import {
     TouchableOpacity,
@@ -12,7 +7,7 @@ import {
     View,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import colors from '../../constants/colors';
+import { useTheme } from '../../contexts/ThemeContext';
 
 const Button = ({
     title,
@@ -27,11 +22,13 @@ const Button = ({
     style,
     textStyle,
 }) => {
+    const { colors } = useTheme();
+
     const getBackgroundColor = () => {
         if (disabled) return colors.textLight;
         switch (variant) {
             case 'primary': return colors.primary;
-            case 'secondary': return colors.accent;
+            case 'secondary': return colors.secondary;
             case 'danger': return colors.error;
             case 'outline': return 'transparent';
             case 'ghost': return 'transparent';
@@ -43,7 +40,7 @@ const Button = ({
         if (disabled) return colors.white;
         switch (variant) {
             case 'primary': return colors.textOnPrimary;
-            case 'secondary': return colors.textOnAccent;
+            case 'secondary': return colors.textOnSecondary;
             case 'danger': return colors.white;
             case 'outline': return colors.primary;
             case 'ghost': return colors.primary;

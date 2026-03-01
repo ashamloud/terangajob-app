@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
-import colors from '../../constants/colors';
+import { useTheme } from '../../contexts/ThemeContext';
 import theme from '../../constants/theme';
 
 const Card = ({
@@ -16,6 +16,7 @@ const Card = ({
     marginBottom = 12,
     elevated = true,
 }) => {
+    const { colors } = useTheme();
     const Container = onPress ? TouchableOpacity : View;
 
     return (
@@ -23,7 +24,7 @@ const Card = ({
             onPress={onPress}
             activeOpacity={onPress ? 0.7 : 1}
             style={[
-                styles.card,
+                { backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden' },
                 elevated && theme.shadows.md,
                 { padding, marginBottom },
                 style,
@@ -33,13 +34,5 @@ const Card = ({
         </Container>
     );
 };
-
-const styles = StyleSheet.create({
-    card: {
-        backgroundColor: colors.card,
-        borderRadius: 16,
-        overflow: 'hidden',
-    },
-});
 
 export default Card;

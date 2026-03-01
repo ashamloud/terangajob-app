@@ -7,10 +7,10 @@ import React, { useState } from 'react';
 import {
     View, Text, StyleSheet, TouchableOpacity, Alert, ActivityIndicator, Image, ScrollView,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import * as ImagePicker from 'expo-image-picker';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import colors from '../../constants/colors';
 import Button from '../../components/ui/Button';
 import { useAuth } from '../../contexts/AuthContext';
 import { uploadImage } from '../../services/storageService';
@@ -21,20 +21,53 @@ import { useTheme } from '../../contexts/ThemeContext';
 
 const VerificationScreen = ({ navigation }) => {
     const { userData, updateProfile } = useAuth();
-    const { colors } = useTheme(); // On récupère les couleurs du thème actuel
+    const { colors, isDark } = useTheme(); // On récupère les couleurs du thème actuel
+    const insets = useSafeAreaInsets();
     const [loading, setLoading] = useState(false);
     const [step, setStep] = useState(1);
     const [files, setFiles] = useState({ idFront: null, idBack: null, selfie: null });
 
     // On génère les styles dynamiquement
-    const styles = getStyles(colors);
+    const styles = getStyles(colors, insets);
 
     const pickFile = async (key) => {
-        const result = await ImagePicker.launchImageLibraryAsync({
-            mediaTypes: ['images'],
-            allowsEditing: true,
-            quality: 0.7,
-        });
+        Alert.alert(
+            'Choisir une source',
+            'Comment voulez-vous fournir l\'image ?',
+            [
+                { text: 'Annuler', style: 'cancel' },
+                {
+                    text: '📷 Prendre une photo',
+                    onPress: () => launchSource(key, 'camera'),
+                },
+                {
+                    text: '🖼 Galerie',
+                    onPress: () => launchSource(key, 'gallery'),
+                },
+            ]
+        );
+    };
+
+    const launchSource = async (key, source) => {
+        let result;
+        if (source === 'camera') {
+            const { status } = await ImagePicker.requestCameraPermissionsAsync();
+            if (status !== 'granted') {
+                Alert.alert('Permission requise', 'TerangaJob a besoin d\'accéder à votre caméra.');
+                return;
+            }
+            result = await ImagePicker.launchCameraAsync({
+                mediaTypes: ['images'],
+                allowsEditing: true,
+                quality: 0.7,
+            });
+        } else {
+            result = await ImagePicker.launchImageLibraryAsync({
+                mediaTypes: ['images'],
+                allowsEditing: true,
+                quality: 0.7,
+            });
+        }
         if (!result.canceled) {
             setFiles((prev) => ({ ...prev, [key]: result.assets[0].uri }));
         }
@@ -57,7 +90,9 @@ const VerificationScreen = ({ navigation }) => {
 
             if (frontRes.success && backRes.success && selfieRes.success) {
                 const result = await updateProfile({
-                    isVerified: 'pending',
+                    isVerified: false,
+                    verificationStatus: 'pending',
+                    identityDocumentURL: frontRes.url, // Legacy support for dashboard
                     verificationDocuments: {
                         idFront: frontRes.url,
                         idBack: backRes.url,
@@ -90,6 +125,7 @@ const VerificationScreen = ({ navigation }) => {
     if (userData?.isVerified === 'pending') {
         return (
             <SafeAreaView style={styles.container} edges={['top']}>
+                <StatusBar style={isDark ? 'light' : 'dark'} />
                 <View style={styles.header}>
                     <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
                         <MaterialCommunityIcons name="arrow-left" size={24} color={colors.textPrimary} />
@@ -109,9 +145,58 @@ const VerificationScreen = ({ navigation }) => {
         );
     }
 
+    if (userData?.verificationStatus === 'rejected') {
+        return (
+            <SafeAreaView style={styles.container} edges={['top']}>
+                <StatusBar style={isDark ? 'light' : 'dark'} />
+                <View style={styles.header}>
+                    <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+                        <MaterialCommunityIcons name="arrow-left" size={24} color={colors.textPrimary} />
+                    </TouchableOpacity>
+                    <Text style={styles.headerTitle}>Vérification</Text>
+                    <View style={{ width: 40 }} />
+                </View>
+                <View style={[styles.content, styles.centered]}>
+                    <MaterialCommunityIcons name="close-circle-outline" size={80} color={colors.error} />
+                    <Text style={styles.statusTitle}>Vérification refusée</Text>
+                    <Text style={styles.statusText}>
+                        Votre demande de vérification a été refusée.
+                    </Text>
+                    {userData?.verificationRejectReason ? (
+                        <View style={{
+                            backgroundColor: colors.error + '12',
+                            padding: 16,
+                            borderRadius: 14,
+                            marginTop: 16,
+                            borderWidth: 1,
+                            borderColor: colors.error + '25',
+                            width: '100%',
+                        }}>
+                            <Text style={{ fontSize: 13, fontWeight: '700', color: colors.error, marginBottom: 6 }}>
+                                Motif du rejet :
+                            </Text>
+                            <Text style={{ fontSize: 14, color: colors.textPrimary, lineHeight: 22 }}>
+                                {userData.verificationRejectReason}
+                            </Text>
+                        </View>
+                    ) : null}
+                    <Text style={[styles.statusText, { marginTop: 16, fontSize: 13 }]}>
+                        Vous pouvez corriger les éléments signalés et resoumettre vos documents.
+                    </Text>
+                    <Button title="Resoumettre mes documents" onPress={() => {
+                        setStep(1);
+                        setFiles({ idFront: null, idBack: null, selfie: null });
+                    }} fullWidth style={{ marginTop: 24 }} />
+                    <Button title="Retour" onPress={() => navigation.goBack()} variant="outline" fullWidth style={{ marginTop: 8 }} />
+                </View>
+            </SafeAreaView>
+        );
+    }
+
     if (userData?.isVerified === true) {
         return (
             <SafeAreaView style={styles.container} edges={['top']}>
+                <StatusBar style={isDark ? 'light' : 'dark'} />
                 <View style={styles.header}>
                     <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
                         <MaterialCommunityIcons name="arrow-left" size={24} color={colors.textPrimary} />
@@ -133,6 +218,7 @@ const VerificationScreen = ({ navigation }) => {
 
     return (
         <SafeAreaView style={styles.container} edges={['top']}>
+            <StatusBar style={isDark ? 'light' : 'dark'} />
             <View style={styles.header}>
                 <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
                     <MaterialCommunityIcons name="arrow-left" size={24} color={colors.textPrimary} />
@@ -141,13 +227,21 @@ const VerificationScreen = ({ navigation }) => {
                 <View style={{ width: 40 }} />
             </View>
 
-            <ScrollView contentContainerStyle={styles.content}>
+            <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 20) + 40 }]} showsVerticalScrollIndicator={false}>
                 <View style={styles.infoCard}>
                     <MaterialCommunityIcons name="shield-check" size={32} color={colors.primary} />
                     <View style={styles.infoTextContainer}>
                         <Text style={styles.infoTitle}>Pourquoi se vérifier ?</Text>
                         <Text style={styles.infoDesc}>Les profils vérifiés obtiennent 3x plus de missions et inspirent plus confiance.</Text>
                     </View>
+                </View>
+
+                {/* Info alternative */}
+                <View style={styles.alternativeInfo}>
+                    <MaterialCommunityIcons name="information" size={20} color={colors.info} />
+                    <Text style={styles.alternativeText}>
+                        Vous pouvez aussi envoyer vos documents par <Text style={{ fontWeight: '700' }}>WhatsApp</Text> ou <Text style={{ fontWeight: '700' }}>Email</Text> pour une vérification manuelle.
+                    </Text>
                 </View>
 
                 {/* Étapes */}
@@ -220,7 +314,7 @@ const StepItem = ({ number, title, desc, icon, file, onPress, colors, styles }) 
     </TouchableOpacity>
 );
 
-const getStyles = (colors) => StyleSheet.create({
+const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -229,7 +323,7 @@ const getStyles = (colors) => StyleSheet.create({
     },
     backBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
     headerTitle: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
-    content: { padding: 20 },
+    content: { padding: 20, paddingBottom: Math.max(insets.bottom, 20) + 20 },
     centered: { flex: 1, alignItems: 'center', justifyContent: 'center', textAlign: 'center' },
     statusTitle: { fontSize: 22, fontWeight: '800', color: colors.textPrimary, marginTop: 24, marginBottom: 12 },
     statusText: { fontSize: 15, color: colors.textSecondary, textAlign: 'center', lineHeight: 22 },
@@ -256,6 +350,12 @@ const getStyles = (colors) => StyleSheet.create({
     stepDesc: { fontSize: 12, color: colors.textLight, marginTop: 2 },
     stepAction: { width: 44, height: 44, borderRadius: 8, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
     thumbnail: { width: 44, height: 44 },
+    alternativeInfo: {
+        flexDirection: 'row', alignItems: 'center', gap: 10,
+        backgroundColor: colors.surface, padding: 12, borderRadius: 12,
+        marginBottom: 20, borderWidth: 1, borderColor: colors.divider,
+    },
+    alternativeText: { flex: 1, fontSize: 13, color: colors.textSecondary, lineHeight: 18 },
     footer: { gap: 16 },
     privacyNote: { fontSize: 12, color: colors.textLight, textAlign: 'center', lineHeight: 18 },
 });

@@ -8,9 +8,9 @@ import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
     ActivityIndicator, Alert, FlatList,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import colors from '../../constants/colors';
+
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { getUserProfile } from '../../services/authService';
@@ -26,7 +26,8 @@ import i18n from '../../i18n';
 const ProfileScreen = ({ route, navigation }) => {
     const { userId } = route.params || {};
     const { userData, user, logout } = useAuth();
-    const { isDark, toggleTheme, colors } = useTheme(); // On récupère les couleurs du thème
+    const { isDark, toggleTheme, colors } = useTheme();
+    const insets = useSafeAreaInsets();
     const isOwnProfile = !userId || userId === user?.uid;
     const [profile, setProfile] = useState(isOwnProfile ? userData : null);
     const [reviews, setReviews] = useState([]);
@@ -34,7 +35,7 @@ const ProfileScreen = ({ route, navigation }) => {
     const [reviewsLoading, setReviewsLoading] = useState(false);
 
     // On génère les styles dynamiquement
-    const styles = getStyles(colors);
+    const styles = getStyles(colors, insets);
 
     // ===========================================
     // SOUS-COMPOSANTS (À l'intérieur pour accès à styles)
@@ -46,7 +47,11 @@ const ProfileScreen = ({ route, navigation }) => {
                 <MaterialCommunityIcons name={icon} size={20} color={color || colors.primary} />
             </View>
             <Text style={styles.statValue}>{value}</Text>
-            <Text style={styles.statLabel}>{label}</Text>
+            <Text
+                style={styles.statLabel}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+            >{label}</Text>
         </View>
     );
 
@@ -69,7 +74,9 @@ const ProfileScreen = ({ route, navigation }) => {
             <View style={[styles.menuIconBg, danger && { backgroundColor: colors.error + '12' }]}>
                 <MaterialCommunityIcons name={icon} size={20} color={danger ? colors.error : colors.primary} />
             </View>
-            <Text style={[styles.menuLabel, danger && { color: colors.error }]}>{label}</Text>
+            <Text style={[styles.menuLabel, danger && { color: colors.error }]} numberOfLines={2}>
+                {label}
+            </Text>
             {badge && <Badge label={badge} variant="warning" size="sm" />}
             {value && <Text style={styles.menuValue}>{value}</Text>}
             <MaterialCommunityIcons name="chevron-right" size={18} color={colors.textLight} />
@@ -86,17 +93,27 @@ const ProfileScreen = ({ route, navigation }) => {
 
         return (
             <View style={styles.reviewCard}>
-                <View style={styles.reviewHeader}>
+                <TouchableOpacity
+                    style={styles.reviewHeader}
+                    onPress={() => {
+                        if (review.reviewerId) {
+                            navigation.push('PublicProfile', { userId: review.reviewerId });
+                        }
+                    }}
+                >
                     <Avatar
+                        photoURL={review.reviewerPhotoURL}
                         firstName={review.reviewerName || 'U'}
                         size={36}
                     />
                     <View style={styles.reviewInfo}>
-                        <Text style={styles.reviewerName}>{review.reviewerName || 'Utilisateur'}</Text>
+                        <Text style={styles.reviewerName}>
+                            {review.reviewerName && review.reviewerName !== 'Utilisateur' ? review.reviewerName : 'Utilisateur TerangaJob'}
+                        </Text>
                         <Text style={styles.reviewDate}>{formatDate(review.createdAt)}</Text>
                     </View>
-                    <Rating value={review.rating} size={12} />
-                </View>
+                    <Rating value={review.rating || 0} size={14} showValue={false} />
+                </TouchableOpacity>
                 {review.comment ? (
                     <Text style={styles.reviewComment}>{review.comment}</Text>
                 ) : null}
@@ -153,9 +170,9 @@ const ProfileScreen = ({ route, navigation }) => {
     if (!profile) return null;
 
     const levelConfig = {
-        debutant: { label: 'Débutant', color: colors.textLight, icon: 'sprout' },
-        confirme: { label: 'Confirmé', color: colors.accent, icon: 'star-half-full' },
-        expert: { label: 'Expert', color: colors.primary, icon: 'star' },
+        debutant: { label: i18n.t('profile.level.debutant'), color: colors.textLight, icon: 'sprout' },
+        confirme: { label: i18n.t('profile.level.confirme'), color: colors.accent, icon: 'star-half-full' },
+        expert: { label: i18n.t('profile.level.expert'), color: colors.primary, icon: 'star' },
         premium: { label: 'Premium', color: '#FFD700', icon: 'crown' },
     };
     const level = levelConfig[profile.level] || levelConfig.debutant;
@@ -176,76 +193,81 @@ const ProfileScreen = ({ route, navigation }) => {
 
     return (
         <SafeAreaView style={styles.container} edges={['top']}>
-            <ScrollView showsVerticalScrollIndicator={false}>
-                {/* ===== HEADER PROFIL ===== */}
+            <ScrollView showsVerticalScrollIndicator={false}
+                contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 40 }}>
                 <View style={styles.profileHeader}>
-                    {/* Barre de navigation */}
-                    <View style={styles.navbar}>
-                        {!isOwnProfile && (
-                            <TouchableOpacity onPress={() => navigation.goBack()} style={styles.navBtn}>
-                                <MaterialCommunityIcons name="arrow-left" size={24} color={colors.textPrimary} />
-                            </TouchableOpacity>
-                        )}
-                        <View style={{ flex: 1 }} />
-                        {isOwnProfile && (
-                            <TouchableOpacity
-                                onPress={() => navigation.navigate('EditProfile')}
-                                style={styles.navBtn}
-                            >
-                                <MaterialCommunityIcons name="pencil" size={20} color={colors.primary} />
-                            </TouchableOpacity>
-                        )}
+                    {/* Cover Banner */}
+                    <View style={styles.coverBanner}>
+                        {/* Barre de navigation incrustée dans le banner */}
+                        <View style={styles.navbar}>
+                            {!isOwnProfile && (
+                                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.navBtnWrapper}>
+                                    <View style={styles.navBtnOverlay}>
+                                        <MaterialCommunityIcons name="arrow-left" size={24} color="#FFFFFF" />
+                                    </View>
+                                </TouchableOpacity>
+                            )}
+                            <View style={{ flex: 1 }} />
+                            {isOwnProfile && (
+                                <TouchableOpacity onPress={() => navigation.navigate('EditProfile')} style={styles.navBtnWrapper}>
+                                    <View style={styles.navBtnOverlay}>
+                                        <MaterialCommunityIcons name="pencil" size={20} color="#FFFFFF" />
+                                    </View>
+                                </TouchableOpacity>
+                            )}
+                        </View>
                     </View>
 
-                    {/* Avatar + Infos */}
-                    <View style={styles.avatarSection}>
-                        <View style={styles.avatarWrapper}>
+                    {/* Avatar Overlapping */}
+                    <View style={styles.avatarContainer}>
+                        <View style={styles.avatarWrapperWithShadow}>
                             <Avatar
                                 photoURL={profile.photoURL}
                                 firstName={profile.prenom}
                                 lastName={profile.nom}
-                                size={96}
+                                size={100}
                                 isOnline={profile.isOnline}
                                 showStatus={true}
                             />
                             {profile.isVerified && (
-                                <View style={styles.verifiedBadge}>
-                                    <MaterialCommunityIcons name="check-decagram" size={26} color={colors.verified} />
+                                <View style={styles.verifiedBadgeLarge}>
+                                    <MaterialCommunityIcons name="check-decagram" size={28} color={colors.verified} />
                                 </View>
                             )}
                         </View>
+                    </View>
 
+                    {/* Infos centrees */}
+                    <View style={styles.infoSection}>
                         <Text style={styles.name}>{profile.prenom} {profile.nom}</Text>
 
-                        {/* Niveau */}
-                        <View style={[styles.levelBadge, { backgroundColor: level.color + '18' }]}>
-                            <MaterialCommunityIcons name={level.icon} size={14} color={level.color} />
-                            <Text style={[styles.levelText, { color: level.color }]}>{level.label}</Text>
-                        </View>
-
-                        {/* Note */}
+                        {/* Note & Avis */}
                         <View style={styles.ratingRow}>
-                            <Rating value={profile.rating || 0} size={18} showValue />
-                            <Text style={styles.reviewCount}>
-                                ({profile.totalReviews || 0} avis)
-                            </Text>
+                            <Rating value={profile.rating || 0} size={16} showValue />
+                            <Text style={styles.reviewCount}>({profile.totalReviews || 0} avis)</Text>
                         </View>
 
                         {/* Rôle */}
                         <View style={styles.roleTag}>
-                            <MaterialCommunityIcons name="briefcase-outline" size={13} color={colors.textSecondary} />
+                            <MaterialCommunityIcons name="briefcase-outline" size={14} color={colors.textSecondary} />
                             <Text style={styles.roleText}>{roleLabels[profile.role] || 'Utilisateur'}</Text>
                         </View>
 
-                        {/* Localisation */}
-                        <View style={styles.locationRow}>
-                            <MaterialCommunityIcons name="map-marker-outline" size={14} color={colors.textLight} />
-                            <Text style={styles.locationText}>
-                                {[profile.ville, profile.region].filter(Boolean).join(', ') || 'Sénégal'}
-                            </Text>
+                        {/* Niveau & Localisation sur la même ligne */}
+                        <View style={styles.metaRow}>
+                            <View style={[styles.levelBadge, { backgroundColor: level.color + '15' }]}>
+                                <MaterialCommunityIcons name={level.icon} size={14} color={level.color} />
+                                <Text style={[styles.levelText, { color: level.color }]}>{level.label}</Text>
+                            </View>
+
+                            <View style={styles.locationContainer}>
+                                <MaterialCommunityIcons name="map-marker-outline" size={14} color={colors.textLight} />
+                                <Text style={styles.locationText}>
+                                    {[profile.ville, profile.region].filter(Boolean).join(', ') || 'Sénégal'}
+                                </Text>
+                            </View>
                         </View>
 
-                        {/* Membre depuis */}
                         <Text style={styles.memberSince}>{memberSince()}</Text>
                     </View>
                 </View>
@@ -253,6 +275,8 @@ const ProfileScreen = ({ route, navigation }) => {
                 {/* ===== STATISTIQUES ===== */}
                 <View style={styles.statsCard}>
                     <StatBox icon="clipboard-check" value={profile.completedTasks || 0} label="Tâches" color={colors.success} />
+                    <View style={styles.statDivider} />
+                    <StatBox icon="heart" value={profile.likesCount || 0} label={i18n.t('profile.stats.likes')} color={colors.error} />
                     <View style={styles.statDivider} />
                     <StatBox icon="star" value={(profile.rating || 0).toFixed(1)} label="Note" color={colors.accent} />
                     <View style={styles.statDivider} />
@@ -355,8 +379,7 @@ const ProfileScreen = ({ route, navigation }) => {
                         <ProfileMenuItem
                             icon="gift-outline"
                             label={i18n.t('profile.referral')}
-                            badge="Indisponible"
-                            onPress={() => Alert.alert('Information', 'Le système de parrainage est temporairement suspendu.')}
+                            onPress={() => navigation.navigate('Referral')}
                         />
                         <ProfileMenuItem
                             icon={isDark ? 'weather-sunny' : 'weather-night'}
@@ -371,24 +394,34 @@ const ProfileScreen = ({ route, navigation }) => {
                     <View style={styles.menuSection}>
                         <Text style={styles.menuSectionTitle}>INFORMATIONS</Text>
                         <ProfileMenuItem
+                            icon="lightbulb-on-outline"
+                            label="Comment ça marche"
+                            onPress={() => navigation.navigate('Info', { type: 'howto' })}
+                        />
+                        <ProfileMenuItem
                             icon="information-outline"
                             label="À propos de TerangaJob"
-                            onPress={() => Alert.alert('TerangaJob', 'Version 1.0.0\nMarketplace de services au Sénégal 🇸🇳')}
+                            onPress={() => navigation.navigate('Info', { type: 'about' })}
                         />
                         <ProfileMenuItem
                             icon="file-document-outline"
                             label="Conditions d'utilisation"
-                            onPress={() => { }}
+                            onPress={() => navigation.navigate('Info', { type: 'terms' })}
                         />
                         <ProfileMenuItem
                             icon="shield-lock-outline"
                             label="Politique de confidentialité"
-                            onPress={() => { }}
+                            onPress={() => navigation.navigate('Info', { type: 'privacy' })}
                         />
                         <ProfileMenuItem
                             icon="help-circle-outline"
                             label="Centre d'aide"
-                            onPress={() => { }}
+                            onPress={() => navigation.navigate('Info', { type: 'help' })}
+                        />
+                        <ProfileMenuItem
+                            icon="heart-outline"
+                            label="Nous soutenir 💚"
+                            onPress={() => navigation.navigate('Info', { type: 'donate' })}
                         />
                     </View>
                 )}
@@ -429,7 +462,7 @@ const ProfileScreen = ({ route, navigation }) => {
                 )}
 
                 {/* Espacement bas */}
-                <View style={{ height: 100 }} />
+                <View style={{ height: Math.max(insets.bottom, 20) + 80 }} />
             </ScrollView>
         </SafeAreaView>
     );
@@ -438,46 +471,93 @@ const ProfileScreen = ({ route, navigation }) => {
 // ===========================================
 // STYLES DYNAMIQUES
 // ===========================================
-const getStyles = (colors) => StyleSheet.create({
+const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
-    // Profile Header
-    profileHeader: { backgroundColor: colors.white, paddingBottom: 20 },
+    // Profile Header Redesigned
+    profileHeader: {
+        backgroundColor: colors.white,
+        paddingBottom: 20,
+        borderBottomLeftRadius: 30,
+        borderBottomRightRadius: 30,
+        shadowColor: colors.primary,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.08,
+        shadowRadius: 12,
+        elevation: 5,
+        marginBottom: 12,
+    },
+    coverBanner: {
+        backgroundColor: colors.primary,
+        height: 140,
+        width: '100%',
+        borderBottomLeftRadius: 20,
+        borderBottomRightRadius: 20,
+        paddingTop: Math.max(insets.top, 10),
+    },
     navbar: {
         flexDirection: 'row', alignItems: 'center',
-        paddingHorizontal: 12, paddingTop: 4, paddingBottom: 8,
+        paddingHorizontal: 16, paddingTop: 6,
     },
-    navBtn: {
-        width: 40, height: 40, borderRadius: 20,
-        backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center',
+    navBtnWrapper: { padding: 4 },
+    navBtnOverlay: {
+        width: 38, height: 38, borderRadius: 19,
+        backgroundColor: 'rgba(255,255,255,0.25)',
+        alignItems: 'center', justifyContent: 'center',
     },
-    avatarSection: { alignItems: 'center', paddingHorizontal: 20 },
-    avatarWrapper: { position: 'relative', marginBottom: 14 },
-    verifiedBadge: {
-        position: 'absolute', bottom: 2, right: 2,
-        backgroundColor: colors.white, borderRadius: 14, padding: 1,
+    avatarContainer: {
+        alignItems: 'center',
+        marginTop: -55, // Negative margin to overlap the cover banner
     },
-    name: { fontSize: 24, fontWeight: '800', color: colors.textPrimary, marginBottom: 6 },
-    levelBadge: {
-        flexDirection: 'row', alignItems: 'center', gap: 5,
-        paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20, marginBottom: 10,
+    avatarWrapperWithShadow: {
+        position: 'relative',
+        borderRadius: 50,
+        backgroundColor: colors.white, // Border effect
+        padding: 4,
+        shadowColor: colors.black,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.1,
+        shadowRadius: 8,
+        elevation: 6,
     },
-    levelText: { fontSize: 12, fontWeight: '700' },
+    verifiedBadgeLarge: {
+        position: 'absolute', bottom: 0, right: 0,
+        backgroundColor: colors.white, borderRadius: 16, padding: 2,
+    },
+    infoSection: {
+        alignItems: 'center', paddingHorizontal: 20, paddingTop: 12,
+    },
+    name: { fontSize: 22, fontWeight: '800', color: colors.textPrimary, marginBottom: 4 },
     ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
     reviewCount: { fontSize: 13, color: colors.textSecondary },
     roleTag: {
-        flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 6,
+        flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12,
+        backgroundColor: colors.surface, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16,
     },
-    roleText: { fontSize: 13, color: colors.textSecondary },
-    locationRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 },
+    roleText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
+    metaRow: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, flexWrap: 'wrap',
+    },
+    levelBadge: {
+        flexDirection: 'row', alignItems: 'center', gap: 4,
+        paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14,
+    },
+    levelText: { fontSize: 12, fontWeight: '700' },
+    locationContainer: {
+        flexDirection: 'row', alignItems: 'center', gap: 4,
+    },
     locationText: { fontSize: 13, color: colors.textLight },
-    memberSince: { fontSize: 12, color: colors.textLight, marginTop: 4 },
+    memberSince: { fontSize: 12, color: colors.textLight, marginTop: 12 },
 
     // Stats
     statsCard: {
         flexDirection: 'row', backgroundColor: colors.white,
-        marginTop: 8, paddingVertical: 18, marginHorizontal: 0,
+        paddingVertical: 18, marginHorizontal: 16,
+        borderRadius: 16,
+        shadowColor: colors.black, shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.06, shadowRadius: 8, elevation: 3,
+        marginBottom: 8,
     },
     statBox: { flex: 1, alignItems: 'center', gap: 6 },
     statIconBg: {
@@ -491,7 +571,7 @@ const getStyles = (colors) => StyleSheet.create({
     // Cards
     card: {
         backgroundColor: colors.white, marginTop: 8,
-        paddingHorizontal: 16, paddingVertical: 16,
+        paddingHorizontal: 16, paddingVertical: 18,
     },
     sectionHeader: {
         flexDirection: 'row', alignItems: 'center',
@@ -505,10 +585,10 @@ const getStyles = (colors) => StyleSheet.create({
     bioText: { fontSize: 14, color: colors.textSecondary, lineHeight: 22 },
     addBioCard: {
         flexDirection: 'row', alignItems: 'center', gap: 12,
-        backgroundColor: colors.primarySurface, marginTop: 8,
-        paddingHorizontal: 16, paddingVertical: 16, borderRadius: 0,
+        backgroundColor: colors.primarySurface, marginTop: 8, marginHorizontal: 16,
+        paddingHorizontal: 16, paddingVertical: 16, borderRadius: 16,
     },
-    addBioText: { fontSize: 14, color: colors.primary, fontWeight: '500' },
+    addBioText: { flex: 1, fontSize: 14, color: colors.primary, fontWeight: '600' },
 
     // Skills
     skillsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -527,21 +607,21 @@ const getStyles = (colors) => StyleSheet.create({
         flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8,
     },
     reviewInfo: { flex: 1 },
-    reviewerName: { fontSize: 14, fontWeight: '600', color: colors.textPrimary },
-    reviewDate: { fontSize: 11, color: colors.textLight, marginTop: 1 },
+    reviewerName: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
+    reviewDate: { fontSize: 12, color: colors.textLight, marginTop: 2 },
     reviewComment: { fontSize: 14, color: colors.textSecondary, lineHeight: 20, marginLeft: 46 },
     emptySection: { alignItems: 'center', paddingVertical: 24, gap: 8 },
     emptyText: { fontSize: 14, color: colors.textLight },
 
     // Menu
-    menuSection: { backgroundColor: colors.white, marginTop: 8 },
+    menuSection: { backgroundColor: colors.white, marginTop: 12 },
     menuSectionTitle: {
-        fontSize: 12, fontWeight: '700', color: colors.textSecondary,
-        letterSpacing: 0.8, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8,
+        fontSize: 12, fontWeight: '800', color: colors.textSecondary,
+        letterSpacing: 1, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 10,
     },
     menuItem: {
-        flexDirection: 'row', alignItems: 'center', gap: 12,
-        paddingHorizontal: 16, paddingVertical: 14,
+        flexDirection: 'row', alignItems: 'center', gap: 14,
+        paddingHorizontal: 20, paddingVertical: 14,
         borderBottomWidth: 1, borderBottomColor: colors.divider,
     },
     menuIconBg: {
@@ -549,7 +629,7 @@ const getStyles = (colors) => StyleSheet.create({
         backgroundColor: colors.primarySurface,
         alignItems: 'center', justifyContent: 'center',
     },
-    menuLabel: { flex: 1, fontSize: 15, color: colors.textPrimary },
+    menuLabel: { flex: 1, fontSize: 14, color: colors.textPrimary },
     menuValue: { fontSize: 13, color: colors.textSecondary, fontWeight: '500' },
 
     // Logout

@@ -109,6 +109,13 @@ const categories = [
         icon: 'dots-horizontal-circle',
         color: '#546E7A',
     },
+    {
+        id: 'promener_chien',
+        labelFr: 'Promener chien',
+        labelWo: 'Wërlu xaj',
+        icon: 'dog',
+        color: '#795548',
+    },
 ];
 
 export default categories;

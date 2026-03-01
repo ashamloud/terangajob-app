@@ -8,9 +8,9 @@ import {
     View, Text, StyleSheet, FlatList, TouchableOpacity,
     RefreshControl, ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import colors from '../../constants/colors';
+
 import TaskCard from '../../components/TaskCard';
 import CategoryPicker from '../../components/CategoryPicker';
 import useTasks from '../../hooks/useTasks';
@@ -20,10 +20,11 @@ import { useTheme } from '../../contexts/ThemeContext';
 const TaskListScreen = ({ navigation }) => {
     const { tasks, loading, refreshing, refresh } = useTasks('available');
     const { colors } = useTheme(); // On récupère les couleurs du thème actuel
+    const insets = useSafeAreaInsets();
     const [selectedCategory, setSelectedCategory] = useState(null);
 
     // On génère les styles dynamiquement
-    const styles = getStyles(colors);
+    const styles = getStyles(colors, insets);
 
     const filtered = selectedCategory
         ? tasks.filter((t) => t.category === selectedCategory)
@@ -82,7 +83,7 @@ const TaskListScreen = ({ navigation }) => {
                             <Text style={styles.emptySubtext}>Tirez vers le bas pour actualiser</Text>
                         </View>
                     }
-                    contentContainerStyle={filtered.length === 0 ? styles.emptyContainer : styles.listContent}
+                    contentContainerStyle={filtered.length === 0 ? styles.emptyContainer : [styles.listContent, { paddingBottom: Math.max(insets.bottom, 20) + 60 }]}
                     showsVerticalScrollIndicator={false}
                 />
             )}
@@ -90,7 +91,7 @@ const TaskListScreen = ({ navigation }) => {
     );
 };
 
-const getStyles = (colors) => StyleSheet.create({
+const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: {
         flexDirection: 'row',
@@ -103,7 +104,7 @@ const getStyles = (colors) => StyleSheet.create({
     title: { fontSize: 22, fontWeight: '800', color: colors.textPrimary },
     filterBtn: {
         width: 40, height: 40, borderRadius: 20,
-        backgroundColor: colors.white, borderSize: 1, borderColor: colors.divider,
+        backgroundColor: colors.white, borderWidth: 1, borderColor: colors.divider,
         alignItems: 'center', justifyContent: 'center',
         shadowColor: colors.black, shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.1, shadowRadius: 2, elevation: 2,

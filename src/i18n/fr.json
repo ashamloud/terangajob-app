@@ -152,14 +152,17 @@
         "uploadIdHint": "Prenez une photo claire de votre pièce d'identité",
         "uploadPhoto": "Changer la photo",
         "level": {
+            "debutant": "Débutant",
             "beginner": "Débutant",
+            "confirme": "Confirmé",
             "confirmed": "Confirmé",
             "expert": "Expert"
         },
         "stats": {
             "tasksCompleted": "Tâches complétées",
             "rating": "Note moyenne",
-            "reviews": "Avis"
+            "reviews": "Avis",
+            "likes": "Recommandations"
         },
         "tasksHistory": "Historique des tâches",
         "referral": "Parrainage",
@@ -203,7 +206,9 @@
     "notifications": {
         "title": "Notifications",
         "noNotifications": "Aucune notification",
-        "markAllRead": "Tout marquer comme lu"
+        "markAllRead": "Tout marquer comme lu",
+        "referralBonusTitle": "Bonus de parrainage ! 🎁",
+        "referralBonusBody": "Félicitations ! Vous avez reçu %{amount} FCFA pour avoir parrainé un nouvel utilisateur."
     },
     "report": {
         "title": "Signaler",
@@ -222,7 +227,7 @@
     "referral": {
         "title": "Parrainage",
         "hero": "Parrainez et gagnez !",
-        "heroSubtitle": "Invitez vos amis et gagnez 500 FCFA par filleul.",
+        "heroSubtitle": "Invitez vos amis et gagnez 250 FCFA par filleul.",
         "myReferrals": "Mes filleuls",
         "bonus": "Bonus gagné",
         "share": "Partager mon code",

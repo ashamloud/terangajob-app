@@ -152,14 +152,17 @@
         "uploadIdHint": "Jël ab nataal bu leer ci sa kaart identite",
         "uploadPhoto": "Soppi nataal bi",
         "level": {
+            "debutant": "Door bi",
             "beginner": "Door bi",
+            "confirme": "Dëgg na",
             "confirmed": "Dëgg na",
             "expert": "Kilifa"
         },
         "stats": {
             "tasksCompleted": "Liggéey yi jeex",
             "rating": "Not mooyenn",
-            "reviews": "Xalaat yi"
+            "reviews": "Xalaat yi",
+            "likes": "Sëmm yi"
         },
         "tasksHistory": "Jaar-jaari liggéey yi",
         "referral": "Wone nit",
@@ -203,7 +206,9 @@
     "notifications": {
         "title": "Xibaar yi",
         "noNotifications": "Xibaar amul",
-        "markAllRead": "Jàngal lépp"
+        "markAllRead": "Jàngal lépp",
+        "referralBonusTitle": "Yokkute bu won nit ! 🎁",
+        "referralBonusBody": "Baax na ! Jot nga %{amount} FCFA ndax am nga xarit bu bindu."
     },
     "report": {
         "title": "Tegtal",
@@ -222,7 +227,7 @@
     "referral": {
         "title": "Wone nit",
         "hero": "Woneel te matal!",
-        "heroSubtitle": "Woneelal say xarit te bañ 500 FCFA ku nekk.",
+        "heroSubtitle": "Woneelal say xarit te bañ 250 FCFA ku nekk.",
         "myReferrals": "Ñi nga won",
         "bonus": "Yokkute bu matal",
         "share": "Séddal sama kodu",

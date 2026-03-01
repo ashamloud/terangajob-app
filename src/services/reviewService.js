@@ -17,14 +17,17 @@ import {
     serverTimestamp,
 } from 'firebase/firestore';
 import { db } from '../../firebaseConfig';
+import { notifyUser } from './notificationService';
 
 const REVIEWS_COLLECTION = 'reviews';
 
-// ===========================================
-// CRÉER UNE REVIEW
-// ===========================================
-export const createReview = async (taskId, reviewerId, targetId, rating, comment = '') => {
+export const createReview = async (taskId, reviewerId, targetId, rating, comment = '', reviewerName = '', reviewerPhotoURL = '') => {
     try {
+        if (!taskId || !reviewerId || !targetId) {
+            console.error('Données manquantes pour createReview:', { taskId, reviewerId, targetId });
+            return { success: false, error: 'Données de la revue incomplètes.' };
+        }
+
         // Vérifier s'il n'y a pas déjà une review pour cette tâche
         const existingQ = query(
             collection(db, REVIEWS_COLLECTION),
@@ -40,18 +43,33 @@ export const createReview = async (taskId, reviewerId, targetId, rating, comment
         const reviewData = {
             taskId,
             reviewerId,
+            reviewerName,
+            reviewerPhotoURL,
             targetId,
             rating,
             comment,
             createdAt: serverTimestamp(),
         };
 
-        await addDoc(collection(db, REVIEWS_COLLECTION), reviewData);
+        const result = await addDoc(collection(db, REVIEWS_COLLECTION), reviewData);
 
         // Mettre à jour le rating moyen de l'utilisateur cible
         await updateUserRating(targetId);
 
-        return { success: true };
+        // Envoyer une notification au destinataire
+        try {
+            const notifTitle = "Nouvel avis reçu ⭐";
+            const notifBody = `${reviewerName || 'Quelqu\'un'} vous a laissé un avis de ${rating} étoiles.`;
+            await notifyUser(targetId, 'system', notifTitle, notifBody, {
+                type: 'review',
+                reviewerId: reviewerId,
+                rating: rating
+            });
+        } catch (notifError) {
+            console.warn('[reviewService] Erreur notification:', notifError);
+        }
+
+        return { success: true, id: result.id };
     } catch (error) {
         return { success: false, error: error.message };
     }
@@ -62,17 +80,26 @@ export const createReview = async (taskId, reviewerId, targetId, rating, comment
 // ===========================================
 export const getReviewsForUser = async (userId, limitCount = 20) => {
     try {
+        // Requête simple sans orderBy pour éviter l'index composite Firestore
         const q = query(
             collection(db, REVIEWS_COLLECTION),
             where('targetId', '==', userId),
-            orderBy('createdAt', 'desc'),
             limit(limitCount)
         );
         const snapshot = await getDocs(q);
         const reviews = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+        // Tri côté client par date décroissante
+        reviews.sort((a, b) => {
+            const dateA = a.createdAt?.toDate ? a.createdAt.toDate() : new Date(a.createdAt || 0);
+            const dateB = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(b.createdAt || 0);
+            return dateB - dateA;
+        });
+
         return { success: true, reviews };
     } catch (error) {
-        return { success: false, error: error.message };
+        console.error('Erreur getReviewsForUser:', error);
+        return { success: false, error: error.message, reviews: [] };
     }
 };
 
@@ -99,6 +126,10 @@ export const getReviewsForTask = async (taskId) => {
 // ===========================================
 const updateUserRating = async (userId) => {
     try {
+        if (!userId) {
+            console.warn('updateUserRating: userId est manquant');
+            return;
+        }
         const q = query(
             collection(db, REVIEWS_COLLECTION),
             where('targetId', '==', userId)

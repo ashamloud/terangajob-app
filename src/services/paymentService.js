@@ -16,10 +16,13 @@ import {
     getDocs,
     serverTimestamp,
     increment,
-    runTransaction,
 } from 'firebase/firestore';
-import { db, functions } from '../../firebaseConfig';
-import { httpsCallable } from 'firebase/functions';
+import { db, auth, supabaseConfig } from '../../firebaseConfig';
+import { notifyUser } from './notificationService';
+
+const SECURE_FUNCTIONS_URL = `${supabaseConfig.url}/functions/v1`;
+
+const WITHDRAWALS_COLLECTION = 'withdrawals';
 
 const TRANSACTIONS_COLLECTION = 'transactions';
 const ESCROW_COLLECTION = 'escrow';
@@ -42,7 +45,7 @@ export const getWalletBalance = async (uid) => {
 // ===========================================
 // RECHARGER LE WALLET
 // ===========================================
-export const rechargeWallet = async (uid, amount, method) => {
+export const rechargeWallet = async (uid, amount, method, receiptUrl) => {
     try {
         if (method === 'paydunya' || method === 'orange_money' || method === 'wave') {
             const processPayment = httpsCallable(functions, 'processPayment');
@@ -64,22 +67,24 @@ export const rechargeWallet = async (uid, amount, method) => {
             }
         }
 
-        // Ancienne logique de simulation pour les autres cas
-        await addDoc(collection(db, TRANSACTIONS_COLLECTION), {
-            uid,
-            amount,
-            type: 'recharge',
-            method,
-            status: 'completed',
-            description: `Recharge via ${method}`,
-            createdAt: serverTimestamp(),
-        });
+        if (method === 'manual') {
+            // Créer une transaction en attente de validation admin
+            await addDoc(collection(db, TRANSACTIONS_COLLECTION), {
+                uid,
+                amount,
+                type: 'recharge',
+                method: 'manual',
+                status: 'pending',
+                description: 'Recharge manuelle (attente validation)',
+                receiptUrl: receiptUrl,
+                createdAt: serverTimestamp(),
+            });
 
-        await updateDoc(doc(db, 'users', uid), {
-            walletBalance: increment(amount),
-        });
+            return { success: true, pending: true };
+        }
 
-        return { success: true };
+        // Si la méthode n'est pas reconnue
+        return { success: false, error: 'Méthode de paiement non supportée' };
     } catch (error) {
         console.error('Erreur rechargeWallet:', error);
         return { success: false, error: error.message };
@@ -90,50 +95,36 @@ export const rechargeWallet = async (uid, amount, method) => {
 // PAYER UN SERVICE (escrow)
 // Le montant est bloqué jusqu'à validation
 // ===========================================
+/**
+ * ACCEPTER UNE CANDIDATURE ET CRÉER UN ESCROW — SÉCURISÉ VIA SUPABASE HYBRIDE
+ */
 export const createEscrow = async (clientId, providerId, taskId, amount) => {
     try {
-        const result = await runTransaction(db, async (transaction) => {
-            // Vérifier le solde client
-            const clientRef = doc(db, 'users', clientId);
-            const clientDoc = await transaction.get(clientRef);
-            if (!clientDoc.exists()) throw new Error('Client non trouvé');
+        const idToken = await auth.currentUser?.getIdToken();
+        if (!idToken) throw new Error('Authentification requise');
 
-            const balance = clientDoc.data().walletBalance || 0;
-            if (balance < amount) throw new Error('Solde insuffisant');
-
-            // Débiter le client
-            transaction.update(clientRef, {
-                walletBalance: increment(-amount),
-            });
-
-            // Créer l'escrow
-            const escrowRef = doc(collection(db, ESCROW_COLLECTION));
-            transaction.set(escrowRef, {
+        const response = await fetch(`${SECURE_FUNCTIONS_URL}/secure-escrow`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'apikey': supabaseConfig.anonKey,
+                'Authorization': `Bearer ${idToken}`
+            },
+            body: JSON.stringify({
+                action: 'create_escrow',
                 clientId,
                 providerId,
                 taskId,
-                amount,
-                status: 'held', // held | released | refunded
-                createdAt: serverTimestamp(),
-            });
-
-            // Enregistrer la transaction
-            const txRef = doc(collection(db, TRANSACTIONS_COLLECTION));
-            transaction.set(txRef, {
-                uid: clientId,
-                amount: -amount,
-                type: 'escrow_hold',
-                taskId,
-                status: 'completed',
-                description: 'Paiement bloqué en attente de validation',
-                createdAt: serverTimestamp(),
-            });
-
-            return { escrowId: escrowRef.id };
+                amount
+            })
         });
 
-        return { success: true, ...result };
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Erreur serveur');
+
+        return { success: true };
     } catch (error) {
+        console.error('[paymentService] Erreur createEscrow (Supabase):', error);
         return { success: false, error: error.message };
     }
 };
@@ -141,42 +132,33 @@ export const createEscrow = async (clientId, providerId, taskId, amount) => {
 // ===========================================
 // LIBÉRER L'ESCROW (tâche terminée)
 // ===========================================
+/**
+ * LIBÉRER L'ESCROW (tâche terminée) — SÉCURISÉ VIA SUPABASE HYBRIDE
+ */
 export const releaseEscrow = async (escrowId) => {
     try {
-        const escrowDoc = await getDoc(doc(db, ESCROW_COLLECTION, escrowId));
-        if (!escrowDoc.exists()) return { success: false, error: 'Escrow non trouvé' };
+        const idToken = await auth.currentUser?.getIdToken();
+        if (!idToken) throw new Error('Authentification requise');
 
-        const { clientId, providerId, taskId, amount } = escrowDoc.data();
-        const commission = amount * 0.05; // 5% de commission TerangaJob
-        const netAmount = amount - commission;
-
-        await runTransaction(db, async (transaction) => {
-            // Créditer le prestataire (moins la commission)
-            transaction.update(doc(db, 'users', providerId), {
-                walletBalance: increment(netAmount),
-            });
-
-            // Mettre à jour l'escrow
-            transaction.update(doc(db, ESCROW_COLLECTION, escrowId), {
-                status: 'released',
-                releasedAt: serverTimestamp(),
-            });
-
-            // Enregistrer la transaction
-            const txRef = doc(collection(db, TRANSACTIONS_COLLECTION));
-            transaction.set(txRef, {
-                uid: providerId,
-                amount: netAmount,
-                type: 'payment_received',
-                taskId,
-                status: 'completed',
-                description: 'Paiement reçu pour service rendu',
-                createdAt: serverTimestamp(),
-            });
+        const response = await fetch(`${SECURE_FUNCTIONS_URL}/secure-escrow`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'apikey': supabaseConfig.anonKey,
+                'Authorization': `Bearer ${idToken}`
+            },
+            body: JSON.stringify({
+                action: 'release_escrow',
+                escrowId
+            })
         });
+
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Erreur serveur');
 
         return { success: true };
     } catch (error) {
+        console.error('[paymentService] Erreur releaseEscrow (Supabase):', error);
         return { success: false, error: error.message };
     }
 };
@@ -184,39 +166,72 @@ export const releaseEscrow = async (escrowId) => {
 // ===========================================
 // REMBOURSER L'ESCROW (litige / annulation)
 // ===========================================
+/**
+ * REMBOURSER L'ESCROW (litige / annulation) — SÉCURISÉ VIA SUPABASE HYBRIDE
+ */
 export const refundEscrow = async (escrowId) => {
     try {
-        const escrowDoc = await getDoc(doc(db, ESCROW_COLLECTION, escrowId));
-        if (!escrowDoc.exists()) return { success: false, error: 'Escrow non trouvé' };
-
-        const { clientId, taskId, amount } = escrowDoc.data();
-
-        await runTransaction(db, async (transaction) => {
-            // Rembourser le client
-            transaction.update(doc(db, 'users', clientId), {
-                walletBalance: increment(amount),
-            });
-
-            // Mettre à jour l'escrow
-            transaction.update(doc(db, ESCROW_COLLECTION, escrowId), {
-                status: 'refunded',
-                refundedAt: serverTimestamp(),
-            });
-
-            // Enregistrer le remboursement
-            const txRef = doc(collection(db, TRANSACTIONS_COLLECTION));
-            transaction.set(txRef, {
-                uid: clientId,
-                amount,
-                type: 'refund',
-                taskId,
-                status: 'completed',
-                description: 'Remboursement suite à annulation',
-                createdAt: serverTimestamp(),
-            });
+        const idToken = await auth.currentUser?.getIdToken();
+        const response = await fetch(`${SECURE_FUNCTIONS_URL}/secure-escrow`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'apikey': supabaseConfig.anonKey,
+                'Authorization': `Bearer ${idToken}`
+            },
+            body: JSON.stringify({
+                action: 'refund_escrow',
+                escrowId
+            })
         });
 
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Erreur serveur');
+
         return { success: true };
+    } catch (error) {
+        console.error('[paymentService] Erreur refundEscrow (Supabase):', error);
+        return { success: false, error: error.message };
+    }
+};
+
+// ===========================================
+// CRÉER ESCROW MULTI-USER (un par prestataire)
+// ===========================================
+export const createMultiEscrow = async (clientId, providerIds, taskId, totalAmount) => {
+    try {
+        const share = totalAmount / providerIds.length;
+        const escrowIds = [];
+
+        for (const providerId of providerIds) {
+            const result = await createEscrow(clientId, providerId, taskId, share);
+            if (!result.success) {
+                for (const eid of escrowIds) {
+                    await refundEscrow(eid).catch(() => { });
+                }
+                return { success: false, error: `Erreur escrow pour ${providerId}: ${result.error}` };
+            }
+            escrowIds.push(result.escrowId);
+        }
+
+        return { success: true, escrowIds };
+    } catch (error) {
+        return { success: false, error: error.message };
+    }
+};
+
+// ===========================================
+// LIBÉRER TOUS LES ESCROWS MULTI-USER
+// ===========================================
+export const releaseMultiEscrows = async (escrowIds) => {
+    try {
+        const results = [];
+        for (const escrowId of escrowIds) {
+            const result = await releaseEscrow(escrowId);
+            results.push({ escrowId, ...result });
+        }
+        const allSuccess = results.every(r => r.success);
+        return { success: allSuccess, results };
     } catch (error) {
         return { success: false, error: error.message };
     }
@@ -225,18 +240,101 @@ export const refundEscrow = async (escrowId) => {
 // ===========================================
 // HISTORIQUE DES TRANSACTIONS
 // ===========================================
-export const getTransactionHistory = async (uid, limitCount = 20) => {
+// ===========================================
+// DEMANDER UN RETRAIT
+// ===========================================
+export const requestWithdrawal = async (uid, amount, method, phoneNumber) => {
     try {
-        const q = query(
-            collection(db, TRANSACTIONS_COLLECTION),
-            where('uid', '==', uid),
-            orderBy('createdAt', 'desc'),
-            limit(limitCount)
-        );
-        const snapshot = await getDocs(q);
-        const transactions = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        const userRef = doc(db, 'users', uid);
+        const userDoc = await getDoc(userRef);
+
+        if (!userDoc.exists()) throw new Error('Utilisateur non trouvé');
+
+        const currentBalance = userDoc.data().walletBalance || 0;
+        if (currentBalance < amount) throw new Error('Solde insuffisant pour ce retrait');
+
+        return await runTransaction(db, async (transaction) => {
+            // Débiter le solde immédiatement pour éviter le double retrait
+            transaction.update(userRef, {
+                walletBalance: increment(-amount),
+            });
+
+            // Enregistrer la demande de retrait
+            const withdrawalRef = doc(collection(db, WITHDRAWALS_COLLECTION));
+            transaction.set(withdrawalRef, {
+                uid,
+                amount,
+                method,
+                phoneNumber,
+                status: 'pending',
+                createdAt: serverTimestamp(),
+            });
+
+            // Ajouter à l'historique des transactions
+            const txRef = doc(collection(db, TRANSACTIONS_COLLECTION));
+            transaction.set(txRef, {
+                uid,
+                amount: -amount,
+                type: 'withdrawal',
+                status: 'pending',
+                description: `Demande de retrait vers ${method.toUpperCase()} (${phoneNumber})`,
+                createdAt: serverTimestamp(),
+            });
+
+            // Envoyer une notification de succès au user
+            notifyUser(uid, 'payment', 'Retrait en cours 💸',
+                `Votre demande de retrait de ${amount.toLocaleString()} FCFA vers ${method.toUpperCase()} (${phoneNumber}) a été soumise avec succès. Traitement sous 24h.`,
+                { type: 'withdrawal' }
+            ).catch(() => { });
+
+            return { success: true };
+        });
+    } catch (error) {
+        console.error('Erreur requestWithdrawal:', error);
+        return { success: false, error: error.message };
+    }
+};
+
+export const getTransactionHistory = async (uid, limitCount = 50) => {
+    try {
+        console.log('[Payment] Fetching history for:', uid);
+
+        let snapshot;
+        try {
+            // Tentative avec orderBy (nécessite un index composite)
+            const q = query(
+                collection(db, TRANSACTIONS_COLLECTION),
+                where('uid', '==', uid),
+                orderBy('createdAt', 'desc'),
+                limit(limitCount)
+            );
+            snapshot = await getDocs(q);
+        } catch (indexError) {
+            // Si l'index composite n'existe pas, on fait la query sans orderBy
+            console.warn('[Payment] Index composite manquant, fallback sans orderBy:', indexError.message);
+            const q = query(
+                collection(db, TRANSACTIONS_COLLECTION),
+                where('uid', '==', uid),
+                limit(limitCount)
+            );
+            snapshot = await getDocs(q);
+        }
+
+        const transactions = snapshot.docs.map((d) => ({
+            id: d.id,
+            ...d.data()
+        }));
+
+        // Tri côté client (fonctionne même sans index)
+        transactions.sort((a, b) => {
+            const dateA = a.createdAt?.toDate ? a.createdAt.toDate() : (a.createdAt instanceof Date ? a.createdAt : new Date(0));
+            const dateB = b.createdAt?.toDate ? b.createdAt.toDate() : (b.createdAt instanceof Date ? b.createdAt : new Date(0));
+            return dateB - dateA;
+        });
+
         return { success: true, transactions };
     } catch (error) {
-        return { success: false, error: error.message };
+        console.error('Erreur getTransactionHistory:', error);
+        return { success: false, error: error.message, transactions: [] };
     }
 };

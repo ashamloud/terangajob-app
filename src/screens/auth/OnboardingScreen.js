@@ -12,50 +12,56 @@ import {
     FlatList,
     TouchableOpacity,
     Animated,
+    Image,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import colors from '../../constants/colors';
+import { useTheme } from '../../contexts/ThemeContext';
 
 const { width } = Dimensions.get('window');
-
-const SLIDES = [
-    {
-        id: '1',
-        icon: 'briefcase-check',
-        title: 'Bienvenue sur TerangaJob',
-        titleWo: 'Dalal ak jàmm ci TerangaJob',
-        subtitle: 'La marketplace de services n°1 au Sénégal. Trouvez des prestataires ou proposez vos compétences.',
-        subtitleWo: 'Marketplace bu gëna mag ci Senegaal. Seet kilifi wala jox sa xam-xam.',
-        color: colors.primary,
-    },
-    {
-        id: '2',
-        icon: 'magnify',
-        title: 'Trouvez des tâches',
-        titleWo: 'Seet liggéey',
-        subtitle: 'Parcourez les offres, postulez en un clic, et commencez à travailler dès maintenant.',
-        subtitleWo: 'Xool liggeey yi, postuler ci ab klik, te tàmbali liggéey leegi.',
-        color: colors.accent,
-    },
-    {
-        id: '3',
-        icon: 'shield-check',
-        title: 'Paiement sécurisé',
-        titleWo: 'Fey bu katt',
-        subtitle: 'Orange Money, Wave… Vos paiements sont protégés par notre système escrow.',
-        subtitleWo: 'Orange Money, Wave… Say fey ñu ko aar ak escrow.',
-        color: colors.success,
-    },
-];
 
 const ONBOARDING_KEY = '@terangajob_onboarding_done';
 
 const OnboardingScreen = ({ navigation }) => {
+    const { colors, isDark } = useTheme();
+    const insets = useSafeAreaInsets();
     const [currentIndex, setCurrentIndex] = useState(0);
     const flatListRef = useRef(null);
     const scrollX = useRef(new Animated.Value(0)).current;
+
+    const styles = getStyles(colors, insets);
+
+    const SLIDES = [
+        {
+            id: '1',
+            icon: 'briefcase-check',
+            title: 'Bienvenue sur TerangaJob',
+            titleWo: 'Dalal ak jàmm ci TerangaJob',
+            subtitle: 'La marketplace de services n°1 au Sénégal. Trouvez des prestataires ou proposez vos compétences.',
+            subtitleWo: 'Marketplace bu gëna mag ci Senegaal. Seet kilifi wala jox sa xam-xam.',
+            color: colors.primary,
+        },
+        {
+            id: '2',
+            icon: 'magnify',
+            title: 'Trouvez des tâches',
+            titleWo: 'Seet liggéey',
+            subtitle: 'Parcourez les offres, postulez en un clic, et commencez à travailler dès maintenant.',
+            subtitleWo: 'Xool liggeey yi, postuler ci ab klik, te tàmbali liggéey leegi.',
+            color: colors.accent,
+        },
+        {
+            id: '3',
+            icon: 'shield-check',
+            title: 'Paiement sécurisé',
+            titleWo: 'Fey bu katt',
+            subtitle: 'Orange Money, Wave… Vos paiements sont protégés par notre système escrow.',
+            subtitleWo: 'Orange Money, Wave… Say fey ñu ko aar ak escrow.',
+            color: colors.success,
+        },
+    ];
 
     const handleNext = () => {
         if (currentIndex < SLIDES.length - 1) {
@@ -86,7 +92,28 @@ const OnboardingScreen = ({ navigation }) => {
     const renderSlide = ({ item }) => (
         <View style={[styles.slide, { width }]}>
             <View style={[styles.iconCircle, { backgroundColor: item.color + '18' }]}>
-                <MaterialCommunityIcons name={item.icon} size={72} color={item.color} />
+                {item.id === '1' ? (
+                    <Image
+                        source={require('../../../assets/icon.png')}
+                        style={{ width: 100, height: 100 }}
+                        resizeMode="contain"
+                    />
+                ) : item.id === '3' ? (
+                    <View style={{ flexDirection: 'row', gap: 15, alignItems: 'center' }}>
+                        <Image
+                            source={{ uri: 'https://paydunya.com/refont/images/icon_pydu/partners/wave.png' }}
+                            style={{ width: 55, height: 55 }}
+                            resizeMode="contain"
+                        />
+                        <Image
+                            source={{ uri: 'https://paydunya.com/refont/images/icon_pydu/partners/om.png' }}
+                            style={{ width: 55, height: 55, borderRadius: 10 }}
+                            resizeMode="contain"
+                        />
+                    </View>
+                ) : (
+                    <MaterialCommunityIcons name={item.icon} size={72} color={item.color} />
+                )}
             </View>
             <Text style={styles.slideTitle}>{item.title}</Text>
             <Text style={styles.slideSubtitle}>{item.subtitle}</Text>
@@ -97,7 +124,7 @@ const OnboardingScreen = ({ navigation }) => {
 
     return (
         <View style={styles.container}>
-            <StatusBar style="dark" />
+            <StatusBar style={isDark ? 'light' : 'dark'} />
 
             {/* Skip */}
             {!isLast && (
@@ -162,7 +189,7 @@ const OnboardingScreen = ({ navigation }) => {
                     {isLast ? (
                         <Text style={styles.nextButtonText}>Commencer</Text>
                     ) : (
-                        <MaterialCommunityIcons name="arrow-right" size={24} color={colors.white} />
+                        <MaterialCommunityIcons name="arrow-right" size={24} color="#FFFFFF" />
                     )}
                 </TouchableOpacity>
             </View>
@@ -180,14 +207,14 @@ export const hasSeenOnboarding = async () => {
     }
 };
 
-const styles = StyleSheet.create({
+const getStyles = (colors, insets = { top: 0, bottom: 0 }) => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: colors.white,
     },
     skipButton: {
         position: 'absolute',
-        top: 54,
+        top: Math.max(insets.top, 20) + 14,
         right: 20,
         zIndex: 10,
         paddingHorizontal: 16,
@@ -227,7 +254,7 @@ const styles = StyleSheet.create({
     },
     footer: {
         paddingHorizontal: 20,
-        paddingBottom: 40,
+        paddingBottom: Math.max(insets.bottom, 20) + 20,
         alignItems: 'center',
     },
     dots: {
@@ -255,7 +282,7 @@ const styles = StyleSheet.create({
     nextButtonText: {
         fontSize: 17,
         fontWeight: '700',
-        color: colors.white,
+        color: '#FFFFFF',
     },
 });
 

@@ -5,50 +5,62 @@
 
 import React, { useState, useEffect } from 'react';
 import {
-    View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator,
+    View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import colors from '../../constants/colors';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import {
     getUserNotifications,
     markNotificationAsRead,
     markAllNotificationsAsRead,
+    subscribeToNotifications,
+    deleteNotification,
+    deleteAllNotifications,
 } from '../../services/notificationService';
 
-const NOTIF_ICONS = {
+const getNotifIcons = (colors) => ({
     message: { icon: 'message-text', color: colors.info },
     task: { icon: 'clipboard-check', color: colors.primary },
     payment: { icon: 'wallet', color: colors.success },
-    system: { icon: 'bell', color: colors.accent },
-};
+    system: { icon: 'shield-alert', color: colors.accent || '#FF4D4D' },
+});
 
 const NotificationsScreen = ({ navigation }) => {
     const { user } = useAuth();
     const { colors } = useTheme(); // On récupère les couleurs du thème actuel
+    const insets = useSafeAreaInsets();
     const [notifications, setNotifications] = useState([]);
     const [loading, setLoading] = useState(true);
 
     // On génère les styles dynamiquement
-    const styles = getStyles(colors);
+    const styles = getStyles(colors, insets);
 
     useEffect(() => {
-        loadNotifications();
-    }, []);
+        setLoading(true);
+        const unsubscribe = subscribeToNotifications(
+            user.uid,
+            (newNotifs) => {
+                setNotifications(newNotifs);
+                setLoading(false);
+            },
+            (error) => {
+                console.error("Subscription error:", error);
+                setLoading(false);
+            }
+        );
+
+        return () => unsubscribe();
+    }, [user.uid]);
 
     const loadNotifications = async () => {
+        // Cette fonction est maintenant utilisée surtout pour le manuel pull-to-refresh
+        // Bien que l'onSnapshot s'en occupe déjà, gardons-le pour forcer un re-fetch si besoin.
         setLoading(true);
         const result = await getUserNotifications(user.uid);
         if (result.success) {
-            // Trier par date décroissante
-            const sorted = result.notifications.sort((a, b) => {
-                const dateA = a.createdAt?.toDate ? a.createdAt.toDate() : new Date(a.createdAt || 0);
-                const dateB = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(b.createdAt || 0);
-                return dateB - dateA;
-            });
-            setNotifications(sorted);
+            setNotifications(result.notifications);
         }
         setLoading(false);
     };
@@ -65,9 +77,44 @@ const NotificationsScreen = ({ navigation }) => {
         setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     };
 
+    const handleDelete = async (notifId) => {
+        Alert.alert(
+            "Supprimer",
+            "Voulez-vous supprimer cette notification ?",
+            [
+                { text: "Annuler", style: "cancel" },
+                {
+                    text: "Supprimer",
+                    style: "destructive",
+                    onPress: async () => {
+                        await deleteNotification(notifId);
+                    }
+                }
+            ]
+        );
+    };
+
+    const handleDeleteAll = async () => {
+        Alert.alert(
+            "Tout supprimer",
+            "Voulez-vous supprimer toutes vos notifications ?",
+            [
+                { text: "Annuler", style: "cancel" },
+                {
+                    text: "Supprimer tout",
+                    style: "destructive",
+                    onPress: async () => {
+                        await deleteAllNotifications(user.uid);
+                    }
+                }
+            ]
+        );
+    };
+
     const formatDate = (timestamp) => {
-        if (!timestamp) return '';
+        if (!timestamp) return "À l'instant";
         const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
+        if (isNaN(date.getTime())) return "À l'instant";
         const now = new Date();
         const diff = Math.floor((now - date) / 1000 / 60);
         if (diff < 1) return "À l'instant";
@@ -78,6 +125,8 @@ const NotificationsScreen = ({ navigation }) => {
 
     const unreadCount = notifications.filter((n) => !n.read).length;
 
+    const NOTIF_ICONS = getNotifIcons(colors);
+
     const renderNotification = ({ item }) => {
         const { icon, color } = NOTIF_ICONS[item.type] || NOTIF_ICONS.system;
         return (
@@ -85,7 +134,6 @@ const NotificationsScreen = ({ navigation }) => {
                 style={[styles.notifItem, !item.read && styles.notifUnread]}
                 onPress={() => {
                     if (!item.read) handleMarkRead(item.id);
-                    // Navigation selon le type
                     if (item.type === 'message' && item.data?.conversationId) {
                         navigation.navigate('Chat', { conversationId: item.data.conversationId });
                     } else if (item.type === 'task' && item.data?.taskId) {
@@ -105,6 +153,13 @@ const NotificationsScreen = ({ navigation }) => {
                     <Text style={styles.notifDate}>{formatDate(item.createdAt)}</Text>
                 </View>
                 {!item.read && <View style={styles.unreadDot} />}
+                <TouchableOpacity
+                    style={styles.deleteBtn}
+                    onPress={() => handleDelete(item.id)}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                    <MaterialCommunityIcons name="delete-outline" size={20} color={colors.textLight} />
+                </TouchableOpacity>
             </TouchableOpacity>
         );
     };
@@ -121,6 +176,11 @@ const NotificationsScreen = ({ navigation }) => {
                 {unreadCount > 0 && (
                     <TouchableOpacity onPress={handleMarkAllRead}>
                         <Text style={styles.markAllRead}>Tout lire</Text>
+                    </TouchableOpacity>
+                )}
+                {notifications.length > 0 && (
+                    <TouchableOpacity onPress={handleDeleteAll} style={{ marginLeft: 12 }}>
+                        <MaterialCommunityIcons name="delete-sweep-outline" size={22} color={colors.textLight} />
                     </TouchableOpacity>
                 )}
             </View>
@@ -144,11 +204,27 @@ const NotificationsScreen = ({ navigation }) => {
                     refreshing={loading}
                     ListEmptyComponent={
                         <View style={styles.empty}>
-                            <MaterialCommunityIcons name="bell-off-outline" size={72} color={colors.textLight} />
-                            <Text style={styles.emptyText}>Aucune notification</Text>
+                            <View style={styles.emptyIconContainer}>
+                                <View style={styles.emptyIconRing}>
+                                    <View style={styles.emptyIconInner}>
+                                        <MaterialCommunityIcons name="bell-sleep-outline" size={48} color={colors.primary} />
+                                    </View>
+                                </View>
+                            </View>
+                            <Text style={styles.emptyTitle}>Aucune notification</Text>
+                            <Text style={styles.emptySubtitle}>
+                                Vous recevrez ici les alertes sur vos tâches, messages et paiements.
+                            </Text>
+                            <TouchableOpacity
+                                style={styles.emptyAction}
+                                onPress={() => navigation.navigate('MainTabs', { screen: 'Home' })}
+                            >
+                                <MaterialCommunityIcons name="compass-outline" size={18} color={colors.primary} />
+                                <Text style={styles.emptyActionText}>Explorer les tâches</Text>
+                            </TouchableOpacity>
                         </View>
                     }
-                    contentContainerStyle={notifications.length === 0 ? { flexGrow: 1 } : { paddingBottom: 80 }}
+                    contentContainerStyle={notifications.length === 0 ? { flexGrow: 1 } : { paddingBottom: Math.max(insets.bottom, 20) + 60 }}
                     showsVerticalScrollIndicator={false}
                 />
             )}
@@ -156,7 +232,7 @@ const NotificationsScreen = ({ navigation }) => {
     );
 };
 
-const getStyles = (colors) => StyleSheet.create({
+const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -179,9 +255,44 @@ const getStyles = (colors) => StyleSheet.create({
     notifBody: { fontSize: 13, color: colors.textSecondary, lineHeight: 18 },
     notifDate: { fontSize: 11, color: colors.textLight, marginTop: 4 },
     unreadDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
-    empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
-    emptyText: { fontSize: 16, fontWeight: '600', color: colors.textSecondary },
     backBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+    deleteBtn: { padding: 8, marginLeft: 4 },
+    // Empty state premium design
+    empty: {
+        flex: 1, alignItems: 'center', justifyContent: 'center',
+        paddingHorizontal: 40, paddingBottom: 60,
+    },
+    emptyIconContainer: {
+        marginBottom: 28,
+    },
+    emptyIconRing: {
+        width: 120, height: 120, borderRadius: 60,
+        backgroundColor: colors.primary + '08',
+        borderWidth: 2, borderColor: colors.primary + '15',
+        alignItems: 'center', justifyContent: 'center',
+    },
+    emptyIconInner: {
+        width: 88, height: 88, borderRadius: 44,
+        backgroundColor: colors.primary + '12',
+        alignItems: 'center', justifyContent: 'center',
+    },
+    emptyTitle: {
+        fontSize: 20, fontWeight: '800', color: colors.textPrimary,
+        marginBottom: 10, textAlign: 'center',
+    },
+    emptySubtitle: {
+        fontSize: 14, color: colors.textSecondary, textAlign: 'center',
+        lineHeight: 22, marginBottom: 28,
+    },
+    emptyAction: {
+        flexDirection: 'row', alignItems: 'center', gap: 8,
+        paddingHorizontal: 24, paddingVertical: 12,
+        borderRadius: 24, backgroundColor: colors.primarySurface,
+        borderWidth: 1.5, borderColor: colors.primary + '25',
+    },
+    emptyActionText: {
+        fontSize: 14, fontWeight: '700', color: colors.primary,
+    },
 });
 
 export default NotificationsScreen;

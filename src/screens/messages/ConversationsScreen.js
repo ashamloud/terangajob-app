@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import colors from '../../constants/colors';
+
 import { useConversations } from '../../hooks/useMessages';
 import { useAuth } from '../../contexts/AuthContext';
 import { getUserProfile } from '../../services/authService';
@@ -98,14 +98,22 @@ const ConversationsScreen = ({ navigation }) => {
                 }
                 activeOpacity={0.75}
             >
-                <Avatar
-                    photoURL={otherProfile?.photoURL}
-                    firstName={otherProfile?.prenom || 'U'}
-                    lastName={otherProfile?.nom}
-                    size={52}
-                    isOnline={otherProfile?.isOnline}
-                    showStatus
-                />
+                <TouchableOpacity
+                    onPress={() => {
+                        if (otherId) {
+                            navigation.navigate('PublicProfile', { userId: otherId });
+                        }
+                    }}
+                >
+                    <Avatar
+                        photoURL={otherProfile?.photoURL}
+                        firstName={otherProfile?.prenom || 'U'}
+                        lastName={otherProfile?.nom}
+                        size={52}
+                        isOnline={otherProfile?.isOnline}
+                        showStatus
+                    />
+                </TouchableOpacity>
                 <View style={styles.convInfo}>
                     <View style={styles.convTopRow}>
                         <Text style={[styles.convName, unread > 0 && styles.convNameUnread]} numberOfLines={1}>
@@ -163,7 +171,7 @@ const ConversationsScreen = ({ navigation }) => {
                     }
                     ItemSeparatorComponent={() => <View style={styles.separator} />}
                     showsVerticalScrollIndicator={false}
-                    contentContainerStyle={conversations.length === 0 ? { flexGrow: 1 } : null}
+                    contentContainerStyle={conversations.length === 0 ? { flexGrow: 1 } : { paddingBottom: 80 }}
                 />
             )}
         </SafeAreaView>

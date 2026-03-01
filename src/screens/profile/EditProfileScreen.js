@@ -8,10 +8,10 @@ import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
     Alert, ActivityIndicator, Image,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import colors from '../../constants/colors';
+
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import { useAuth } from '../../contexts/AuthContext';
@@ -23,6 +23,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 const EditProfileScreen = ({ navigation }) => {
     const { userData, updateProfile } = useAuth();
     const { colors } = useTheme(); // On récupère les couleurs du thème actuel
+    const insets = useSafeAreaInsets();
     const [loading, setLoading] = useState(false);
     const [form, setForm] = useState({
         prenom: userData?.prenom || '',
@@ -38,7 +39,7 @@ const EditProfileScreen = ({ navigation }) => {
     const [newSkill, setNewSkill] = useState('');
 
     // On génère les styles dynamiquement
-    const styles = getStyles(colors);
+    const styles = getStyles(colors, insets);
 
     const update = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
 
@@ -112,7 +113,7 @@ const EditProfileScreen = ({ navigation }) => {
                 <View style={{ width: 40 }} />
             </View>
 
-            <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+            <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 20) + 40 }]} showsVerticalScrollIndicator={false}>
                 {/* Photo */}
                 <TouchableOpacity style={styles.avatarContainer} onPress={pickImage}>
                     {displayPhoto ? (
@@ -195,7 +196,7 @@ const EditProfileScreen = ({ navigation }) => {
     );
 };
 
-const getStyles = (colors) => StyleSheet.create({
+const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',

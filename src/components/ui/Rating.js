@@ -6,7 +6,7 @@
 import React from 'react';
 import { View, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import colors from '../../constants/colors';
+import { useTheme } from '../../contexts/ThemeContext';
 
 const Rating = ({
     value = 0,
@@ -18,6 +18,8 @@ const Rating = ({
     totalReviews,
     style,
 }) => {
+    const { colors } = useTheme();
+
     const handlePress = (star) => {
         if (editable && onChange) {
             onChange(star);
@@ -42,7 +44,7 @@ const Rating = ({
                 key={index}
                 onPress={() => handlePress(starNumber)}
                 activeOpacity={0.6}
-                style={styles.starContainer}
+                style={{ marginRight: 2 }}
             >
                 <MaterialCommunityIcons
                     name={iconName}
@@ -54,44 +56,22 @@ const Rating = ({
     };
 
     return (
-        <View style={[styles.container, style]}>
-            <View style={styles.starsRow}>
+        <View style={[{ flexDirection: 'row', alignItems: 'center' }, style]}>
+            <View style={{ flexDirection: 'row' }}>
                 {Array.from({ length: maxStars }, (_, i) => renderStar(i))}
             </View>
             {showValue && (
-                <Text style={[styles.value, { fontSize: size * 0.7 }]}>
+                <Text style={{ fontWeight: '700', color: colors.textPrimary, marginLeft: 6, fontSize: size * 0.7 }}>
                     {value.toFixed(1)}
                 </Text>
             )}
             {totalReviews !== undefined && (
-                <Text style={[styles.reviews, { fontSize: size * 0.6 }]}>
+                <Text style={{ color: colors.textSecondary, marginLeft: 4, fontSize: size * 0.6 }}>
                     ({totalReviews})
                 </Text>
             )}
         </View>
     );
 };
-
-const styles = StyleSheet.create({
-    container: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    starsRow: {
-        flexDirection: 'row',
-    },
-    starContainer: {
-        marginRight: 2,
-    },
-    value: {
-        fontWeight: '700',
-        color: colors.textPrimary,
-        marginLeft: 6,
-    },
-    reviews: {
-        color: colors.textSecondary,
-        marginLeft: 4,
-    },
-});
 
 export default Rating;

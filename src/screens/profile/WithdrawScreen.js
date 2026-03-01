@@ -1,0 +1,357 @@
+// ===========================================
+// WithdrawScreen.js — TerangaJob
+// Retrait du portefeuille en 2 étapes
+// ===========================================
+
+import React, { useState, useEffect } from 'react';
+import {
+    View, Text, StyleSheet, ScrollView, TextInput, Alert,
+    TouchableOpacity, Image, ActivityIndicator, KeyboardAvoidingView, Platform,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import Button from '../../components/ui/Button';
+import { useAuth } from '../../contexts/AuthContext';
+import { useTheme } from '../../contexts/ThemeContext';
+import { getWalletBalance, requestWithdrawal } from '../../services/paymentService';
+
+const WITHDRAW_METHODS = [
+    {
+        id: 'wave', label: 'Wave', desc: 'Transfert rapide vers Wave',
+        color: '#1BA0F6', icon: 'send',
+        logo: 'https://paydunya.com/refont/images/icon_pydu/partners/wave.png',
+    },
+    {
+        id: 'orange_money', label: 'Orange Money', desc: 'Transfert vers Orange Money',
+        color: '#FF7900', icon: 'phone',
+        logo: 'https://paydunya.com/refont/images/icon_pydu/partners/om.png',
+    },
+];
+
+const WithdrawScreen = ({ navigation }) => {
+    const { user } = useAuth();
+    const { colors } = useTheme();
+    const insets = useSafeAreaInsets();
+    const [step, setStep] = useState(1);
+    const [method, setMethod] = useState(null);
+    const [amount, setAmount] = useState('');
+    const [phone, setPhone] = useState('');
+    const [balance, setBalance] = useState(0);
+    const [loading, setLoading] = useState(false);
+    const [loadingBalance, setLoadingBalance] = useState(true);
+
+    const styles = getStyles(colors, insets);
+
+    useEffect(() => {
+        loadBalance();
+    }, []);
+
+    const loadBalance = async () => {
+        setLoadingBalance(true);
+        const result = await getWalletBalance(user.uid);
+        if (result.success) setBalance(result.balance);
+        setLoadingBalance(false);
+    };
+
+    const handleNext = () => {
+        if (!method) {
+            Alert.alert('Méthode requise', 'Veuillez choisir un moyen de retrait.');
+            return;
+        }
+        setStep(2);
+    };
+
+    const amountNum = parseFloat(amount || 0);
+    const rawFee = Math.round(amountNum * 0.05);
+    const fee = Math.min(rawFee, 10000);
+    const net = amountNum - fee;
+
+    const handleConfirm = async () => {
+        if (!amountNum || amountNum < 1000) {
+            Alert.alert('Montant invalide', 'Le minimum de retrait est de 1 000 FCFA.');
+            return;
+        }
+        if (amountNum > 200000) {
+            Alert.alert('Montant trop élevé', 'Le maximum de retrait est de 200 000 FCFA.');
+            return;
+        }
+        if (amountNum > balance) {
+            Alert.alert('Solde insuffisant', `Votre solde est de ${balance.toLocaleString()} FCFA.`);
+            return;
+        }
+        if (!phone || phone.length < 9) {
+            Alert.alert('Numéro invalide', 'Veuillez saisir un numéro de téléphone valide.');
+            return;
+        }
+
+        Alert.alert(
+            'Confirmer le retrait',
+            `Retirer ${amountNum.toLocaleString()} F vers ${method === 'wave' ? 'Wave' : 'Orange Money'}\n\nFrais : ${fee.toLocaleString()} F\nVous recevrez : ${net.toLocaleString()} F\nNuméro : ${phone}`,
+            [
+                { text: 'Annuler', style: 'cancel' },
+                {
+                    text: 'Confirmer',
+                    onPress: async () => {
+                        setLoading(true);
+                        try {
+                            const result = await requestWithdrawal(user.uid, amountNum, method, phone);
+                            setLoading(false);
+                            if (result.success) {
+                                Alert.alert(
+                                    'Demande envoyée ! 💸',
+                                    `Votre retrait de ${amountNum.toLocaleString()} FCFA vers ${method.toUpperCase()} est en cours de traitement.`,
+                                    [{ text: 'OK', onPress: () => navigation.goBack() }]
+                                );
+                            } else {
+                                Alert.alert('Erreur', result.error);
+                            }
+                        } catch (e) {
+                            setLoading(false);
+                            Alert.alert('Erreur', e.message);
+                        }
+                    },
+                },
+            ]
+        );
+    };
+
+    return (
+        <SafeAreaView style={styles.container} edges={['top']}>
+            {/* Header */}
+            <View style={styles.header}>
+                <TouchableOpacity
+                    onPress={() => step > 1 ? setStep(1) : navigation.goBack()}
+                    style={styles.backBtn}
+                >
+                    <MaterialCommunityIcons name="arrow-left" size={24} color={colors.textPrimary} />
+                </TouchableOpacity>
+                <Text style={styles.headerTitle}>Retirer</Text>
+                <View style={{ width: 40 }} />
+            </View>
+
+            {/* Balance banner */}
+            <View style={styles.balanceBanner}>
+                <MaterialCommunityIcons name="wallet" size={18} color={colors.primary} />
+                <Text style={styles.balanceText}>
+                    Solde : {loadingBalance ? '...' : `${balance.toLocaleString()} FCFA`}
+                </Text>
+            </View>
+
+            {/* Progress */}
+            <View style={styles.progressRow}>
+                <View style={[styles.progressStep, styles.progressStepActive]}>
+                    <View style={[styles.progressDot, styles.progressDotActive]}>
+                        <Text style={styles.progressDotText}>1</Text>
+                    </View>
+                    <Text style={[styles.progressLabel, styles.progressLabelActive]}>Méthode</Text>
+                </View>
+                <View style={[styles.progressLine, step >= 2 && styles.progressLineActive]} />
+                <View style={[styles.progressStep, step >= 2 && styles.progressStepActive]}>
+                    <View style={[styles.progressDot, step >= 2 && styles.progressDotActive]}>
+                        <Text style={[styles.progressDotText, step < 2 && { color: colors.textLight }]}>2</Text>
+                    </View>
+                    <Text style={[styles.progressLabel, step >= 2 && styles.progressLabelActive]}>Détails</Text>
+                </View>
+            </View>
+
+            <KeyboardAvoidingView
+                style={{ flex: 1 }}
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            >
+                <ScrollView
+                    style={{ flex: 1 }}
+                    contentContainerStyle={styles.scrollContent}
+                    showsVerticalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                >
+                    {step === 1 && (
+                        <>
+                            <Text style={styles.stepTitle}>Comment souhaitez-vous retirer ?</Text>
+                            <Text style={styles.stepDesc}>Choisissez le service mobile money sur lequel recevoir votre argent.</Text>
+                            {WITHDRAW_METHODS.map((m) => (
+                                <TouchableOpacity
+                                    key={m.id}
+                                    style={[styles.methodCard, method === m.id && { borderColor: m.color, backgroundColor: m.color + '08' }]}
+                                    onPress={() => setMethod(m.id)}
+                                    activeOpacity={0.7}
+                                >
+                                    <View style={[styles.methodIcon, { backgroundColor: m.logo ? 'transparent' : m.color }]}>
+                                        {m.logo ? (
+                                            <Image source={{ uri: m.logo }} style={styles.methodLogo} resizeMode="contain" />
+                                        ) : (
+                                            <MaterialCommunityIcons name={m.icon} size={22} color="#FFFFFF" />
+                                        )}
+                                    </View>
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={[styles.methodName, method === m.id && { color: m.color }]}>{m.label}</Text>
+                                        <Text style={styles.methodDesc}>{m.desc}</Text>
+                                    </View>
+                                    <View style={[styles.radioOuter, method === m.id && { borderColor: m.color }]}>
+                                        {method === m.id && <View style={[styles.radioInner, { backgroundColor: m.color }]} />}
+                                    </View>
+                                </TouchableOpacity>
+                            ))}
+
+                            {/* Info */}
+                            <View style={styles.infoBox}>
+                                <MaterialCommunityIcons name="information-outline" size={18} color={colors.info} />
+                                <Text style={styles.infoText}>
+                                    Retraits traités sous 24h. Frais : 5% (plafond 10 000 F).{"\n"}
+                                    Min : 1 000 F • Max : 200 000 F.
+                                </Text>
+                            </View>
+                        </>
+                    )}
+
+                    {step === 2 && (
+                        <>
+                            <Text style={styles.stepTitle}>Détails du retrait</Text>
+
+                            <Text style={styles.inputLabel}>Montant à retirer (FCFA)</Text>
+                            <TextInput
+                                style={styles.input}
+                                placeholder="Min. 1 000 FCFA"
+                                placeholderTextColor={colors.textLight}
+                                value={amount}
+                                onChangeText={setAmount}
+                                keyboardType="numeric"
+                            />
+
+                            <Text style={styles.inputLabel}>Numéro de téléphone ({method === 'wave' ? 'Wave' : 'Orange Money'})</Text>
+                            <TextInput
+                                style={styles.input}
+                                placeholder="77 123 45 67"
+                                placeholderTextColor={colors.textLight}
+                                value={phone}
+                                onChangeText={setPhone}
+                                keyboardType="phone-pad"
+                            />
+
+                            {/* Fee breakdown */}
+                            {amountNum > 0 && (
+                                <View style={styles.feeBox}>
+                                    <MaterialCommunityIcons name="calculator" size={18} color={colors.primary} />
+                                    <View style={{ flex: 1, marginLeft: 8 }}>
+                                        <View style={styles.feeRow}>
+                                            <Text style={styles.feeLabel}>Montant demandé</Text>
+                                            <Text style={styles.feeValue}>{amountNum.toLocaleString()} F</Text>
+                                        </View>
+                                        <View style={styles.feeRow}>
+                                            <Text style={styles.feeLabel}>Frais (5%, max 10 000 F)</Text>
+                                            <Text style={[styles.feeValue, { color: colors.error }]}>-{fee.toLocaleString()} F</Text>
+                                        </View>
+                                        <View style={[styles.feeRow, styles.feeTotal]}>
+                                            <Text style={[styles.feeLabel, { fontWeight: '700', color: colors.textPrimary }]}>Vous recevrez</Text>
+                                            <Text style={[styles.feeValue, { fontWeight: '800', color: colors.success, fontSize: 16 }]}>{net.toLocaleString()} F</Text>
+                                        </View>
+                                    </View>
+                                </View>
+                            )}
+                        </>
+                    )}
+                </ScrollView>
+            </KeyboardAvoidingView>
+
+            {/* Footer */}
+            <View style={styles.footer}>
+                {step === 1 ? (
+                    <Button title="Continuer" onPress={handleNext} icon="arrow-right" fullWidth />
+                ) : (
+                    <Button
+                        title="Confirmer le retrait"
+                        onPress={handleConfirm}
+                        loading={loading}
+                        icon="check-circle"
+                        fullWidth
+                    />
+                )}
+            </View>
+        </SafeAreaView>
+    );
+};
+
+const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    header: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+        paddingHorizontal: 16, paddingVertical: 12,
+        backgroundColor: colors.white, borderBottomWidth: 1, borderBottomColor: colors.divider,
+    },
+    backBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+    headerTitle: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
+    balanceBanner: {
+        flexDirection: 'row', alignItems: 'center', gap: 8,
+        paddingHorizontal: 20, paddingVertical: 10,
+        backgroundColor: colors.primarySurface,
+    },
+    balanceText: { fontSize: 14, fontWeight: '700', color: colors.primary },
+    progressRow: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+        paddingVertical: 20, paddingHorizontal: 40, backgroundColor: colors.white,
+    },
+    progressStep: { alignItems: 'center', gap: 6 },
+    progressStepActive: {},
+    progressDot: {
+        width: 32, height: 32, borderRadius: 16,
+        backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center',
+    },
+    progressDotActive: { backgroundColor: colors.primary },
+    progressDotText: { fontSize: 14, fontWeight: '700', color: '#FFFFFF' },
+    progressLabel: { fontSize: 12, fontWeight: '600', color: colors.textLight },
+    progressLabelActive: { color: colors.primary },
+    progressLine: {
+        flex: 1, height: 3, backgroundColor: colors.border, marginHorizontal: 12, marginBottom: 20,
+    },
+    progressLineActive: { backgroundColor: colors.primary },
+    scrollContent: { padding: 20, paddingBottom: 40 },
+    stepTitle: { fontSize: 20, fontWeight: '800', color: colors.textPrimary, marginBottom: 8 },
+    stepDesc: { fontSize: 14, color: colors.textSecondary, lineHeight: 22, marginBottom: 24 },
+    methodCard: {
+        flexDirection: 'row', alignItems: 'center', gap: 14,
+        padding: 16, borderRadius: 14, borderWidth: 1.5,
+        borderColor: colors.border, backgroundColor: colors.white, marginBottom: 12,
+    },
+    methodIcon: {
+        width: 44, height: 44, borderRadius: 22,
+        alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
+    },
+    methodLogo: { width: '100%', height: '100%' },
+    methodName: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, marginBottom: 2 },
+    methodDesc: { fontSize: 12, color: colors.textSecondary },
+    radioOuter: {
+        width: 22, height: 22, borderRadius: 11,
+        borderWidth: 2, borderColor: colors.border,
+        alignItems: 'center', justifyContent: 'center',
+    },
+    radioInner: { width: 12, height: 12, borderRadius: 6 },
+    inputLabel: { fontSize: 14, fontWeight: '600', color: colors.textPrimary, marginBottom: 8, marginTop: 4 },
+    input: {
+        backgroundColor: colors.white, borderRadius: 12, padding: 14,
+        fontSize: 16, fontWeight: '600', color: colors.textPrimary,
+        borderWidth: 1, borderColor: colors.border, marginBottom: 16,
+    },
+    infoBox: {
+        flexDirection: 'row', gap: 8, padding: 14, borderRadius: 12,
+        backgroundColor: colors.info + '10', marginTop: 4,
+    },
+    infoText: { flex: 1, fontSize: 12, color: colors.textSecondary, lineHeight: 18 },
+    feeBox: {
+        flexDirection: 'row', padding: 16, borderRadius: 14,
+        backgroundColor: colors.primary + '08', borderWidth: 1, borderColor: colors.primary + '20',
+    },
+    feeRow: {
+        flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4,
+    },
+    feeTotal: {
+        borderTopWidth: 1, borderTopColor: colors.primary + '20',
+        marginTop: 6, paddingTop: 10,
+    },
+    feeLabel: { fontSize: 13, color: colors.textSecondary },
+    feeValue: { fontSize: 13, fontWeight: '600', color: colors.textPrimary },
+    footer: {
+        padding: 16, paddingBottom: Math.max(insets.bottom, 20) + 10,
+        backgroundColor: colors.white, borderTopWidth: 1, borderTopColor: colors.divider,
+    },
+});
+
+export default WithdrawScreen;

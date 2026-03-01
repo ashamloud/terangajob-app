@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "645022095119",
+    "project_id": "terangajob-f3024",
+    "storage_bucket": "terangajob-f3024.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:645022095119:android:eca17eb17abf2ec384907a",
+        "android_client_info": {
+          "package_name": "www.terangajob.com"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "645022095119-2pt5c1lpiheevd0sgnd1u0gh0k2mpkql.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC4YCQPZ3D1izE4GQjTpeUlL0OCj_fx_2o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "645022095119-2pt5c1lpiheevd0sgnd1u0gh0k2mpkql.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

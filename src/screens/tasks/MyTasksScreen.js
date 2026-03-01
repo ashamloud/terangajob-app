@@ -8,9 +8,10 @@ import {
     View, Text, StyleSheet, FlatList, TouchableOpacity,
     RefreshControl, ActivityIndicator, Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import colors from '../../constants/colors';
+
 import TaskCard from '../../components/TaskCard';
 import useTasks from '../../hooks/useTasks';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -24,11 +25,12 @@ const TABS = [
 
 const MyTasksScreen = ({ navigation }) => {
     const [activeTab, setActiveTab] = useState('mine');
-    const { colors } = useTheme(); // On récupère les couleurs du thème actuel
+    const { colors, isDark } = useTheme(); // On récupère les couleurs du thème actuel
+    const insets = useSafeAreaInsets();
     const { tasks, loading, refreshing, refresh } = useTasks(activeTab);
 
     // On génère les styles dynamiquement
-    const styles = getStyles(colors);
+    const styles = getStyles(colors, insets);
 
     // Trier les tâches par date (client-side car index Firestore manquant)
     const sortedTasks = [...tasks].sort((a, b) => {
@@ -40,6 +42,15 @@ const MyTasksScreen = ({ navigation }) => {
     // Gérer les options d'une tâche
     const handleTaskOptions = (task) => {
         if (activeTab !== 'mine') return; // Seul le client peut gérer ses tâches
+
+        if (task.status === 'completed' || task.status === 'cancelled') {
+            Alert.alert(
+                task.title,
+                'Cette tâche est terminée ou annulée et ne peut plus être modifiée.',
+                [{ text: 'OK' }]
+            );
+            return;
+        }
 
         Alert.alert(
             task.title,
@@ -116,6 +127,7 @@ const MyTasksScreen = ({ navigation }) => {
 
     return (
         <SafeAreaView style={styles.container} edges={['top']}>
+            <StatusBar style={isDark ? 'light' : 'dark'} />
             <View style={styles.header}>
                 <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
                     <MaterialCommunityIcons name="arrow-left" size={24} color={colors.textPrimary} />
@@ -166,14 +178,14 @@ const MyTasksScreen = ({ navigation }) => {
                             {activeTab === 'mine' && (
                                 <TouchableOpacity
                                     style={styles.createBtn}
-                                    onPress={() => navigation.navigate('CreateTask')}
+                                    onPress={() => navigation.navigate('MainTabs', { screen: 'CreateTask' })}
                                 >
                                     <Text style={styles.createBtnText}>Publier une tâche</Text>
                                 </TouchableOpacity>
                             )}
                         </View>
                     }
-                    contentContainerStyle={tasks.length === 0 ? { flexGrow: 1 } : { paddingBottom: 100 }}
+                    contentContainerStyle={tasks.length === 0 ? { flexGrow: 1 } : { paddingBottom: Math.max(insets.bottom, 20) + 80 }}
                     showsVerticalScrollIndicator={false}
                 />
             )}
@@ -181,7 +193,7 @@ const MyTasksScreen = ({ navigation }) => {
     );
 };
 
-const getStyles = (colors) => StyleSheet.create({
+const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: {
         flexDirection: 'row', alignItems: 'center',
@@ -197,7 +209,7 @@ const getStyles = (colors) => StyleSheet.create({
     empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 80 },
     emptyText: { fontSize: 16, fontWeight: '600', color: colors.textSecondary, marginTop: 16, marginBottom: 20 },
     createBtn: { paddingHorizontal: 24, paddingVertical: 12, borderRadius: 24, backgroundColor: colors.primary },
-    createBtnText: { fontSize: 14, fontWeight: '700', color: '#FFFFFF' },
+    createBtnText: { fontSize: 14, fontWeight: '700', color: colors.textOnPrimary },
 });
 
 export default MyTasksScreen;

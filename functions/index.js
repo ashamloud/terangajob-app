@@ -20,6 +20,7 @@ exports.paydunyaIPN = payments.paydunyaIPN;
 // Notification functions
 exports.sendPushOnNewMessage = notifications.sendPushOnNewMessage;
 exports.sendPushOnTaskUpdate = notifications.sendPushOnTaskUpdate;
+exports.notifyAllOnNewTask = notifications.notifyAllOnNewTask;
 
 // Escrow functions
 exports.releaseEscrowOnComplete = escrow.releaseEscrowOnComplete;

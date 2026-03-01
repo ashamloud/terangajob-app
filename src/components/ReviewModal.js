@@ -3,7 +3,7 @@
 // Modal de notation après complétion d'une tâche
 // ===========================================
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     View,
     Text,
@@ -15,23 +15,39 @@ import {
     ActivityIndicator,
     KeyboardAvoidingView,
     Platform,
+    ScrollView,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import colors from '../constants/colors';
+import { useTheme } from '../contexts/ThemeContext';
 import Rating from './ui/Rating';
 import { createReview } from '../services/reviewService';
+import { useAuth } from '../contexts/AuthContext';
 
 const ReviewModal = ({
     visible,
     onClose,
     taskId,
     reviewerId,
+    reviewerName = '',
+    reviewerPhotoURL = '',
     targetId,
     targetName = 'l\'utilisateur',
 }) => {
+    const { userData } = useAuth();
+    const { colors } = useTheme();
+    const insets = useSafeAreaInsets();
     const [rating, setRating] = useState(0);
     const [comment, setComment] = useState('');
     const [loading, setLoading] = useState(false);
+    const styles = getStyles(colors);
+
+    // Debug
+    useEffect(() => {
+        if (visible) {
+            console.log('[ReviewModal] Props reçues:', { taskId, reviewerId, targetId, targetName });
+        }
+    }, [visible]);
 
     const handleSubmit = async () => {
         if (rating === 0) {
@@ -39,8 +55,32 @@ const ReviewModal = ({
             return;
         }
 
+        if (!taskId || !reviewerId || !targetId) {
+            const missing = [];
+            if (!taskId) missing.push(`taskId (actuel: ${taskId})`);
+            if (!reviewerId) missing.push(`reviewerId (actuel: ${reviewerId})`);
+            if (!targetId) missing.push(`targetId (actuel: ${targetId})`);
+
+            Alert.alert('Erreur', `Impossible d'enregistrer l'avis :\n${missing.join('\n')}`);
+            console.error('Validation ReviewModal échouée:', { taskId, reviewerId, targetId });
+            return;
+        }
+
         setLoading(true);
-        const result = await createReview(taskId, reviewerId, targetId, rating, comment.trim());
+
+        // On utilise les données de l'auth par défaut si les props sont vides
+        const finalReviewerName = reviewerName || (userData ? `${userData.prenom} ${userData.nom}`.trim() : 'Utilisateur');
+        const finalReviewerPhotoURL = reviewerPhotoURL || userData?.photoURL || '';
+
+        const result = await createReview(
+            taskId,
+            reviewerId,
+            targetId,
+            rating,
+            comment.trim(),
+            finalReviewerName,
+            finalReviewerPhotoURL
+        );
         setLoading(false);
 
         if (result.success) {
@@ -62,79 +102,81 @@ const ReviewModal = ({
         <Modal visible={visible} transparent animationType="slide">
             <KeyboardAvoidingView
                 style={styles.overlay}
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
             >
-                <View style={styles.content}>
-                    {/* Header */}
-                    <View style={styles.header}>
-                        <Text style={styles.title}>Laisser un avis</Text>
-                        <TouchableOpacity onPress={resetAndClose}>
-                            <MaterialCommunityIcons name="close" size={24} color={colors.textSecondary} />
-                        </TouchableOpacity>
-                    </View>
+                <View style={[styles.content, { paddingBottom: Math.max(insets.bottom, 24) + 12 }]}>
+                    <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                        {/* Header */}
+                        <View style={styles.header}>
+                            <Text style={styles.title}>Laisser un avis</Text>
+                            <TouchableOpacity onPress={resetAndClose}>
+                                <MaterialCommunityIcons name="close" size={24} color={colors.textSecondary} />
+                            </TouchableOpacity>
+                        </View>
 
-                    {/* Cible */}
-                    <Text style={styles.subtitle}>
-                        Comment évaluez-vous {targetName} ?
-                    </Text>
-
-                    {/* Étoiles */}
-                    <View style={styles.ratingContainer}>
-                        <Rating
-                            value={rating}
-                            size={36}
-                            editable
-                            onChange={setRating}
-                        />
-                        <Text style={styles.ratingLabel}>
-                            {rating === 0 ? 'Appuyez pour noter' :
-                                rating <= 2 ? 'Peut mieux faire' :
-                                    rating <= 3 ? 'Correct' :
-                                        rating <= 4 ? 'Très bien' : 'Excellent !'}
+                        {/* Cible */}
+                        <Text style={styles.subtitle}>
+                            Comment évaluez-vous {targetName} ?
                         </Text>
-                    </View>
 
-                    {/* Commentaire */}
-                    <TextInput
-                        style={styles.commentInput}
-                        placeholder="Ajoutez un commentaire (optionnel)..."
-                        placeholderTextColor={colors.textLight}
-                        value={comment}
-                        onChangeText={setComment}
-                        multiline
-                        numberOfLines={3}
-                        maxLength={300}
-                        textAlignVertical="top"
-                    />
-                    <Text style={styles.charCount}>{comment.length}/300</Text>
+                        {/* Étoiles */}
+                        <View style={styles.ratingContainer}>
+                            <Rating
+                                value={rating}
+                                size={36}
+                                editable
+                                onChange={setRating}
+                            />
+                            <Text style={styles.ratingLabel}>
+                                {rating === 0 ? 'Appuyez pour noter' :
+                                    rating <= 2 ? 'Peut mieux faire' :
+                                        rating <= 3 ? 'Correct' :
+                                            rating <= 4 ? 'Très bien' : 'Excellent !'}
+                            </Text>
+                        </View>
 
-                    {/* Boutons */}
-                    <View style={styles.actions}>
-                        <TouchableOpacity style={styles.cancelBtn} onPress={resetAndClose}>
-                            <Text style={styles.cancelText}>Annuler</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                            style={[styles.submitBtn, rating === 0 && styles.submitBtnDisabled]}
-                            onPress={handleSubmit}
-                            disabled={loading || rating === 0}
-                        >
-                            {loading ? (
-                                <ActivityIndicator size="small" color={colors.white} />
-                            ) : (
-                                <>
-                                    <MaterialCommunityIcons name="check" size={18} color={colors.white} />
-                                    <Text style={styles.submitText}>Envoyer</Text>
-                                </>
-                            )}
-                        </TouchableOpacity>
-                    </View>
+                        {/* Commentaire */}
+                        <TextInput
+                            style={styles.commentInput}
+                            placeholder="Ajoutez un commentaire (optionnel)..."
+                            placeholderTextColor={colors.textLight}
+                            value={comment}
+                            onChangeText={setComment}
+                            multiline
+                            numberOfLines={3}
+                            maxLength={300}
+                            textAlignVertical="top"
+                        />
+                        <Text style={styles.charCount}>{comment.length}/300</Text>
+
+                        {/* Boutons */}
+                        <View style={styles.actions}>
+                            <TouchableOpacity style={styles.cancelBtn} onPress={resetAndClose}>
+                                <Text style={styles.cancelText}>Annuler</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={[styles.submitBtn, rating === 0 && styles.submitBtnDisabled]}
+                                onPress={handleSubmit}
+                                disabled={loading || rating === 0}
+                            >
+                                {loading ? (
+                                    <ActivityIndicator size="small" color={colors.white} />
+                                ) : (
+                                    <>
+                                        <MaterialCommunityIcons name="check" size={18} color={colors.white} />
+                                        <Text style={styles.submitText}>Envoyer</Text>
+                                    </>
+                                )}
+                            </TouchableOpacity>
+                        </View>
+                    </ScrollView>
                 </View>
             </KeyboardAvoidingView>
         </Modal>
     );
 };
 
-const styles = StyleSheet.create({
+const getStyles = (colors) => StyleSheet.create({
     overlay: {
         flex: 1,
         backgroundColor: colors.overlay,

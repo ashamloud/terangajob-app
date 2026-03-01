@@ -1,0 +1,12 @@
+# Exclude web dashboard from mobile build
+dashboard/
+functions/
+img/
+docs/
+.git/
+node_modules/
+.expo/
+web-build/
+dist/
+*.apk
+*.aab

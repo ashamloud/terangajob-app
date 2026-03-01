@@ -1,12 +1,7 @@
-// ===========================================
-// Composant Badge — TerangaJob
-// Badge de statut (vérifié, niveau, urgence)
-// ===========================================
-
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import colors from '../../constants/colors';
+import { useTheme } from '../../contexts/ThemeContext';
 
 const Badge = ({
     label,
@@ -15,7 +10,21 @@ const Badge = ({
     size = 'md', // sm, md
     style,
 }) => {
+    const { colors, isDark } = useTheme();
+
     const getColors = () => {
+        // En mode sombre, on utilise des couleurs un peu plus vives
+        if (isDark) {
+            switch (variant) {
+                case 'success': return { bg: '#1B5E2030', text: '#81C784', iconColor: '#81C784' };
+                case 'warning': return { bg: '#E6510030', text: '#FFB74D', iconColor: '#FFB74D' };
+                case 'error': return { bg: '#C6282830', text: '#E57373', iconColor: '#E57373' };
+                case 'info': return { bg: '#1565C030', text: '#64B5F6', iconColor: '#64B5F6' };
+                case 'urgent': return { bg: '#D32F2F30', text: '#FF8A80', iconColor: '#FF8A80' };
+                default: return { bg: '#42424230', text: '#BDBDBD', iconColor: '#BDBDBD' };
+            }
+        }
+
         switch (variant) {
             case 'success': return { bg: '#E8F5E9', text: '#2E7D32', iconColor: '#2E7D32' };
             case 'warning': return { bg: '#FFF3E0', text: '#E65100', iconColor: '#E65100' };

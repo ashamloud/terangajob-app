@@ -3,42 +3,35 @@
 // Portefeuille électronique
 // ===========================================
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
-    View, Text, StyleSheet, Modal, TextInput, Alert, ActivityIndicator, Linking,
+    View, Text, StyleSheet, ActivityIndicator,
     TouchableOpacity, FlatList,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import colors from '../../constants/colors';
-import Button from '../../components/ui/Button';
 import { useAuth } from '../../contexts/AuthContext';
-import { getWalletBalance, getTransactionHistory, rechargeWallet } from '../../services/paymentService';
-
-const PAYMENT_METHODS = [
-    { id: 'orange_money', label: 'Orange Money', icon: 'cellphone', color: '#FF6600' },
-    { id: 'wave', label: 'Wave', icon: 'wave', color: '#1BA0F6' },
-];
+import { getWalletBalance, getTransactionHistory } from '../../services/paymentService';
+import { useFocusEffect } from '@react-navigation/native';
 
 import { useTheme } from '../../contexts/ThemeContext';
 
 const WalletScreen = ({ navigation }) => {
     const { user } = useAuth();
-    const { colors } = useTheme(); // On récupère les couleurs du thème actuel
+    const { colors } = useTheme();
+    const insets = useSafeAreaInsets();
     const [balance, setBalance] = useState(0);
     const [transactions, setTransactions] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [rechargeModal, setRechargeModal] = useState(false);
-    const [amount, setAmount] = useState('');
-    const [method, setMethod] = useState('orange_money');
-    const [recharging, setRecharging] = useState(false);
 
-    // On génère les styles dynamiquement
-    const styles = getStyles(colors);
+    const styles = getStyles(colors, insets);
 
-    useEffect(() => {
-        loadWallet();
-    }, []);
+    // Recharger les données à chaque focus de l'écran (retour depuis Deposit/Withdraw)
+    useFocusEffect(
+        useCallback(() => {
+            loadWallet();
+        }, [])
+    );
 
     const loadWallet = async () => {
         setLoading(true);
@@ -51,45 +44,13 @@ const WalletScreen = ({ navigation }) => {
         setLoading(false);
     };
 
-    const handleRecharge = async () => {
-        const amountNum = parseFloat(amount);
-        if (!amountNum || amountNum < 500) {
-            Alert.alert('Montant invalide', 'Le montant minimum est de 500 FCFA.');
-            return;
-        }
-        setRecharging(true);
-        const result = await rechargeWallet(user.uid, amountNum, method);
-        setRecharging(false);
-        if (result.success) {
-            setRechargeModal(false);
-            setAmount('');
-
-            if (result.paymentUrl) {
-                // Rediriger vers PayDunya
-                const checkoutUrl = `https://checkout.paydunya.com/checkout/invoice/${result.paymentUrl}`;
-                const supported = await Linking.canOpenURL(checkoutUrl);
-                if (supported) {
-                    await Linking.openURL(checkoutUrl);
-                } else {
-                    Alert.alert('Erreur', 'Impossible d\'ouvrir le lien de paiement.');
-                }
-            } else {
-                // Cas de simulation d'autrefois
-                setBalance((prev) => prev + amountNum);
-                await loadWallet();
-                Alert.alert('Rechargé ! 🎉', `${amountNum.toLocaleString()} FCFA ajoutés à votre portefeuille.`);
-            }
-        } else {
-            Alert.alert('Erreur', result.error);
-        }
-    };
-
     const getTxIcon = (type) => {
         const map = {
             recharge: { icon: 'plus-circle', color: colors.success },
             escrow_hold: { icon: 'lock', color: colors.warning },
             payment_received: { icon: 'arrow-down-circle', color: colors.success },
             refund: { icon: 'refresh', color: colors.info },
+            withdrawal: { icon: 'minus-circle', color: colors.error },
         };
         return map[type] || { icon: 'swap-horizontal', color: colors.textLight };
     };
@@ -110,10 +71,16 @@ const WalletScreen = ({ navigation }) => {
                 <Text style={styles.balanceAmount}>
                     {loading ? '...' : `${balance.toLocaleString()} FCFA`}
                 </Text>
-                <TouchableOpacity style={styles.rechargeBtn} onPress={() => setRechargeModal(true)}>
-                    <MaterialCommunityIcons name="plus" size={18} color={colors.primary} />
-                    <Text style={styles.rechargeBtnText}>Recharger</Text>
-                </TouchableOpacity>
+                <View style={styles.actionButtons}>
+                    <TouchableOpacity style={styles.rechargeBtn} onPress={() => navigation.navigate('Deposit')}>
+                        <MaterialCommunityIcons name="plus" size={18} color={colors.primary} />
+                        <Text style={styles.rechargeBtnText}>Recharger</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[styles.rechargeBtn, { backgroundColor: 'transparent', borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)' }]} onPress={() => navigation.navigate('Withdraw')}>
+                        <MaterialCommunityIcons name="bank-transfer-out" size={18} color={colors.white} />
+                        <Text style={[styles.rechargeBtnText, { color: colors.white }]}>Retirer</Text>
+                    </TouchableOpacity>
+                </View>
             </View>
 
             {/* Historique */}
@@ -152,53 +119,16 @@ const WalletScreen = ({ navigation }) => {
                             );
                         }}
                         showsVerticalScrollIndicator={false}
-                        contentContainerStyle={{ paddingBottom: 40 }}
+                        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 40 }}
                     />
                 )}
             </View>
 
-            {/* Modal recharge */}
-            <Modal visible={rechargeModal} transparent animationType="slide">
-                <View style={styles.modalOverlay}>
-                    <View style={styles.modalContent}>
-                        <Text style={styles.modalTitle}>Recharger le portefeuille</Text>
-                        <Text style={styles.modalSubtitle}>Choisissez un moyen de paiement</Text>
-                        <View style={styles.methodsRow}>
-                            {PAYMENT_METHODS.map((m) => (
-                                <TouchableOpacity
-                                    key={m.id}
-                                    style={[styles.methodBtn, method === m.id && { borderColor: m.color, backgroundColor: m.color + '15' }]}
-                                    onPress={() => setMethod(m.id)}
-                                >
-                                    <MaterialCommunityIcons name={m.icon} size={24} color={m.color} />
-                                    <Text style={[styles.methodLabel, method === m.id && { color: m.color }]}>{m.label}</Text>
-                                </TouchableOpacity>
-                            ))}
-                        </View>
-                        <TextInput
-                            style={styles.amountInput}
-                            placeholder="Montant (min. 500 FCFA)"
-                            placeholderTextColor={colors.textLight}
-                            value={amount}
-                            onChangeText={setAmount}
-                            keyboardType="numeric"
-                        />
-                        <View style={styles.modalActions}>
-                            <TouchableOpacity style={styles.cancelBtn} onPress={() => setRechargeModal(false)}>
-                                <Text style={styles.cancelBtnText}>Annuler</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity style={styles.confirmBtn} onPress={handleRecharge} disabled={recharging}>
-                                {recharging ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={styles.confirmBtnText}>Recharger</Text>}
-                            </TouchableOpacity>
-                        </View>
-                    </View>
-                </View>
-            </Modal>
         </SafeAreaView>
     );
 };
 
-const getStyles = (colors) => StyleSheet.create({
+const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -214,10 +144,11 @@ const getStyles = (colors) => StyleSheet.create({
     balanceAmount: { fontSize: 36, fontWeight: '800', color: colors.white, marginBottom: 20 },
     rechargeBtn: {
         flexDirection: 'row', alignItems: 'center', gap: 6,
-        backgroundColor: colors.white, paddingHorizontal: 20, paddingVertical: 10,
+        backgroundColor: colors.white, paddingHorizontal: 16, paddingVertical: 10,
         borderRadius: 20,
     },
-    rechargeBtnText: { fontSize: 14, fontWeight: '700', color: colors.primary },
+    actionButtons: { flexDirection: 'row', gap: 10, marginTop: 10 },
+    rechargeBtnText: { fontSize: 13, fontWeight: '700', color: colors.primary },
     historySection: { flex: 1, paddingHorizontal: 16, paddingTop: 20 },
     historyTitle: { fontSize: 16, fontWeight: '700', color: colors.textPrimary, marginBottom: 12 },
     txItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.divider },
@@ -228,22 +159,6 @@ const getStyles = (colors) => StyleSheet.create({
     txAmount: { fontSize: 15, fontWeight: '700' },
     emptyHistory: { alignItems: 'center', paddingTop: 60, gap: 12 },
     emptyText: { fontSize: 15, color: colors.textSecondary },
-    modalOverlay: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
-    modalContent: { backgroundColor: colors.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24 },
-    modalTitle: { fontSize: 18, fontWeight: '800', color: colors.textPrimary, marginBottom: 4 },
-    modalSubtitle: { fontSize: 14, color: colors.textSecondary, marginBottom: 16 },
-    methodsRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
-    methodBtn: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 12, borderRadius: 10, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.white },
-    methodLabel: { fontSize: 11, fontWeight: '600', color: colors.textSecondary },
-    amountInput: {
-        backgroundColor: colors.background, borderRadius: 12, padding: 14,
-        fontSize: 16, color: colors.textPrimary, marginBottom: 16,
-    },
-    modalActions: { flexDirection: 'row', gap: 12 },
-    cancelBtn: { flex: 1, paddingVertical: 14, borderRadius: 12, borderWidth: 1.5, borderColor: colors.border, alignItems: 'center' },
-    cancelBtnText: { fontSize: 14, fontWeight: '600', color: colors.textSecondary },
-    confirmBtn: { flex: 2, paddingVertical: 14, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center' },
-    confirmBtnText: { fontSize: 14, fontWeight: '700', color: '#FFFFFF' },
 });
 
 export default WalletScreen;

@@ -5,6 +5,7 @@
 
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { storage } from '../../firebaseConfig';
+import cloudinaryConfig from '../../cloudinaryConfig';
 
 // ===========================================
 // COMPRESSION D'IMAGE
@@ -29,33 +30,90 @@ const compressImage = async (uri, maxWidth = 800, quality = 0.7) => {
 };
 
 // ===========================================
-// UPLOAD D'IMAGE GÉNÉRIQUE
+// UPLOAD VERS CLOUDINARY
 // ===========================================
-export const uploadImage = async (uri, storagePath, onProgress) => {
+export const uploadImageToCloudinary = async (uri, folder = 'general') => {
     try {
+        const cloudName = cloudinaryConfig.cloudName.trim();
+        const uploadPreset = cloudinaryConfig.uploadPreset.trim();
+
         // Compresser l'image avant upload
         const compressedUri = await compressImage(uri);
 
-        // Convertir l'URI locale en blob (méthode la plus robuste pour React Native)
-        console.log(`Préparation upload vers : ${storagePath}`);
-        const blob = await new Promise((resolve, reject) => {
-            const xhr = new XMLHttpRequest();
-            xhr.onload = function () {
-                resolve(xhr.response);
-            };
-            xhr.onerror = function (e) {
-                console.error('Erreur XHR blob conversion:', e);
-                reject(new TypeError('La conversion de l\'image en blob a échoué.'));
-            };
-            xhr.responseType = 'blob';
-            xhr.open('GET', compressedUri, true);
-            xhr.send(null);
+        const data = new FormData();
+        data.append('file', {
+            uri: compressedUri,
+            type: 'image/jpeg',
+            name: 'upload.jpg',
         });
+        data.append('upload_preset', uploadPreset);
+        data.append('folder', `terangajob/${folder}`);
 
-        // Créer la référence dans Storage
+        console.log('[Cloudinary] Envoi vers cloud:', cloudName);
+        console.log('[Cloudinary] Preset:', uploadPreset);
+
+        const response = await fetch(
+            `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
+            {
+                method: 'POST',
+                body: data,
+            }
+        );
+
+        const result = await response.json();
+
+        if (result.error) {
+            console.error('[Cloudinary] Erreur serveur:', result.error);
+            return { success: false, error: `Cloudinary: ${result.error.message}` };
+        }
+
+        console.log('[Cloudinary] Succès:', result.secure_url);
+        return { success: true, url: result.secure_url };
+    } catch (error) {
+        console.error('[Cloudinary] Erreur :', error);
+        return { success: false, error: `Erreur connexion Cloudinary: ${error.message}` };
+    }
+};
+
+// ===========================================
+// UPLOAD D'IMAGE GÉNÉRIQUE
+// ===========================================
+export const uploadImage = async (uri, storagePath, onProgress, useCloudinary = true) => {
+    // Si Cloudinary est activé, on l'utilise
+    if (useCloudinary && cloudinaryConfig.cloudName !== 'VOTRE_CLOUD_NAME') {
+        const folder = storagePath.split('/')[0];
+        return uploadImageToCloudinary(uri, folder);
+    }
+
+    try {
+        console.log(`[Storage] Début upload vers : ${storagePath}`);
+
+        // 1. Compresser l'image avant upload
+        const compressedUri = await compressImage(uri);
+        console.log(`[Storage] Image compressée : ${compressedUri}`);
+
+        // 2. Convertir l'URI locale en blob (méthode fetch plus moderne et fiable)
+        let blob;
+        try {
+            const response = await fetch(compressedUri);
+            blob = await response.blob();
+        } catch (blobError) {
+            console.error('[Storage] Erreur conversion blob:', blobError);
+            // Fallback XHR si fetch échoue (certains environnements RN anciens)
+            blob = await new Promise((resolve, reject) => {
+                const xhr = new XMLHttpRequest();
+                xhr.onload = () => resolve(xhr.response);
+                xhr.onerror = (e) => reject(new TypeError('XHR fallback failed'));
+                xhr.responseType = 'blob';
+                xhr.open('GET', compressedUri, true);
+                xhr.send(null);
+            });
+        }
+
+        // 3. Créer la référence dans Storage
         const storageRef = ref(storage, storagePath);
 
-        // Upload avec suivi de progression
+        // 4. Upload avec suivi de progression
         return new Promise((resolve, reject) => {
             const uploadTask = uploadBytesResumable(storageRef, blob);
 
@@ -66,24 +124,34 @@ export const uploadImage = async (uri, storagePath, onProgress) => {
                     if (onProgress) onProgress(progress);
                 },
                 (error) => {
-                    console.error('Erreur Firebase Storage Details:', error);
-                    // On ferme le blob pour libérer la mémoire
+                    console.error('[Storage] Erreur Firebase :', error.code, error.message);
+
+                    let customError = error.message;
+                    if (error.code === 'storage/unauthorized') {
+                        customError = "Accès refusé. Vérifiez vos règles de sécurité Firebase Storage.";
+                    } else if (error.code === 'storage/retry-limit-exceeded') {
+                        customError = "Temps d'attente dépassé. Vérifiez votre connexion.";
+                    } else if (error.code === 'storage/project-not-found') {
+                        customError = "Projet Firebase non trouvé ou Storage non activé.";
+                    }
+
                     try { blob.close(); } catch (e) { }
-                    reject({
-                        success: false,
-                        error: `Firebase Storage: ${error.code || 'Inconnu'} - ${error.message}`
-                    });
+                    reject({ success: false, error: customError });
                 },
                 async () => {
-                    const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-                    // Libérer la mémoire
-                    try { blob.close(); } catch (e) { }
-                    resolve({ success: true, url: downloadURL });
+                    try {
+                        const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+                        console.log(`[Storage] Succès : ${downloadURL}`);
+                        try { blob.close(); } catch (e) { }
+                        resolve({ success: true, url: downloadURL });
+                    } catch (urlError) {
+                        reject({ success: false, error: "Impossible de récupérer l'URL du fichier." });
+                    }
                 }
             );
         });
     } catch (error) {
-        console.error('Erreur catch globale upload:', error);
+        console.error('[Storage] Erreur globale:', error);
         return { success: false, error: error.message };
     }
 };

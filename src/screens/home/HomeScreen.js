@@ -14,6 +14,7 @@ import {
     RefreshControl,
     ActivityIndicator,
 } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
@@ -22,7 +23,7 @@ import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
 import Avatar from '../../components/ui/Avatar';
 import TaskCard from '../../components/TaskCard';
-import colors from '../../constants/colors';
+
 import categories from '../../constants/categories';
 import i18n from '../../i18n';
 import { changeLanguage, getCurrentLanguage } from '../../i18n';
@@ -31,14 +32,15 @@ import { getUnreadCount } from '../../services/notificationService';
 
 const HomeScreen = ({ navigation }) => {
     const { userData, logout } = useAuth();
-    const { colors } = useTheme(); // Récupération du thème actuel
+    const { colors, isDark } = useTheme(); // Récupération du thème actuel
+    const insets = useSafeAreaInsets();
     const [tasks, setTasks] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [unreadNotifs, setUnreadNotifs] = useState(0);
 
     // On génère les styles dynamiquement
-    const styles = getStyles(colors);
+    const styles = getStyles(colors, insets);
 
     // Charger les tâches
     const loadTasks = useCallback(async () => {
@@ -83,12 +85,15 @@ const HomeScreen = ({ navigation }) => {
 
     const renderHeader = () => (
         <>
-            <StatusBar style="light" />
+            <StatusBar style={isDark ? 'light' : 'dark'} />
 
             {/* En-tête */}
             <View style={styles.header}>
                 <View style={styles.headerTop}>
-                    <View style={styles.userInfo}>
+                    <TouchableOpacity
+                        style={styles.userInfo}
+                        onPress={() => navigation.navigate('Profile')}
+                    >
                         <Avatar
                             photoURL={userData?.photoURL}
                             firstName={userData?.prenom}
@@ -109,15 +114,23 @@ const HomeScreen = ({ navigation }) => {
                                 )}
                             </View>
                         </View>
-                    </View>
+                    </TouchableOpacity>
 
                     <View style={styles.headerActions}>
+                        {/* Bouton Wallet */}
+                        <TouchableOpacity
+                            onPress={() => navigation.navigate('Profile', { screen: 'Wallet' })}
+                            style={styles.notifButton}
+                        >
+                            <MaterialCommunityIcons name="wallet-outline" size={22} color={colors.textOnPrimary} />
+                        </TouchableOpacity>
+
                         {/* Bouton notifications */}
                         <TouchableOpacity
                             onPress={() => navigation.navigate('Notifications')}
                             style={styles.notifButton}
                         >
-                            <MaterialCommunityIcons name="bell-outline" size={22} color={colors.white} />
+                            <MaterialCommunityIcons name="bell-outline" size={22} color={colors.textOnPrimary} />
                             {unreadNotifs > 0 && (
                                 <View style={styles.notifBadge}>
                                     <Text style={styles.notifBadgeText}>
@@ -127,12 +140,13 @@ const HomeScreen = ({ navigation }) => {
                             )}
                         </TouchableOpacity>
 
-                        {/* Bouton de langue */}
+                        {/* Bouton de langue (Masqué temporairement)
                         <TouchableOpacity onPress={handleLanguageToggle} style={styles.langButton}>
                             <Text style={styles.langText}>
                                 {getCurrentLanguage() === 'fr' ? 'WO' : 'FR'}
                             </Text>
                         </TouchableOpacity>
+                        */}
                     </View>
                 </View>
 
@@ -161,8 +175,8 @@ const HomeScreen = ({ navigation }) => {
                             style={styles.categoryItem}
                             onPress={() => navigation.navigate('Search')}
                         >
-                            <View style={[styles.categoryIcon, { backgroundColor: cat.color + '15' }]}>
-                                <MaterialCommunityIcons name={cat.icon} size={24} color={cat.color} />
+                            <View style={[styles.categoryIcon, { backgroundColor: isDark ? colors.surface : colors.white }]}>
+                                <MaterialCommunityIcons name={cat.icon} size={28} color={cat.color} />
                             </View>
                             <Text style={styles.categoryLabel} numberOfLines={1}>
                                 {getCurrentLanguage() === 'wo' ? cat.labelWo : cat.labelFr}
@@ -214,38 +228,44 @@ const HomeScreen = ({ navigation }) => {
     if (loading) {
         return (
             <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-                <StatusBar style="light" />
+                <StatusBar style={isDark ? 'light' : 'dark'} />
                 <ActivityIndicator size="large" color={colors.primary} />
             </View>
         );
     }
 
     return (
-        <FlatList
-            style={styles.container}
-            data={tasks}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => (
-                <View style={{ paddingHorizontal: 16, marginBottom: 12 }}>
-                    <TaskCard
-                        task={item}
-                        onPress={() => navigation.navigate('TaskDetail', { taskId: item.id, task: item })}
-                    />
-                </View>
-            )}
-            ListHeaderComponent={renderHeader}
-            ListEmptyComponent={renderEmpty}
-            ListFooterComponent={renderFooter}
-            refreshControl={
-                <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
-            }
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: 30 }}
-        />
+        <SafeAreaView style={styles.safeArea} edges={['top']}>
+            <FlatList
+                style={styles.container}
+                data={tasks}
+                keyExtractor={(item) => item.id}
+                renderItem={({ item }) => (
+                    <View style={{ paddingHorizontal: 16, marginBottom: 12 }}>
+                        <TaskCard
+                            task={item}
+                            onPress={() => navigation.navigate('TaskDetail', { taskId: item.id, task: item })}
+                        />
+                    </View>
+                )}
+                ListHeaderComponent={renderHeader}
+                ListEmptyComponent={renderEmpty}
+                ListFooterComponent={renderFooter}
+                refreshControl={
+                    <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
+                }
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 20 }}
+            />
+        </SafeAreaView>
     );
 };
 
-const getStyles = (colors) => StyleSheet.create({
+const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
+    safeArea: {
+        flex: 1,
+        backgroundColor: colors.primary,
+    },
     container: {
         flex: 1,
         backgroundColor: colors.background,
@@ -253,11 +273,16 @@ const getStyles = (colors) => StyleSheet.create({
     // En-tête
     header: {
         backgroundColor: colors.primary,
-        paddingTop: 50,
+        paddingTop: Math.max(insets.top, 10),
         paddingHorizontal: 20,
-        paddingBottom: 20,
-        borderBottomLeftRadius: 24,
-        borderBottomRightRadius: 24,
+        paddingBottom: 28,
+        borderBottomLeftRadius: 32,
+        borderBottomRightRadius: 32,
+        shadowColor: colors.primary,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.15,
+        shadowRadius: 12,
+        elevation: 8,
     },
     headerTop: {
         flexDirection: 'row',
@@ -311,7 +336,7 @@ const getStyles = (colors) => StyleSheet.create({
         borderColor: colors.primary,
     },
     notifBadgeText: {
-        color: '#FFFFFF',
+        color: colors.textOnSecondary,
         fontSize: 9,
         fontWeight: '800',
     },
@@ -324,7 +349,7 @@ const getStyles = (colors) => StyleSheet.create({
         justifyContent: 'center',
     },
     langText: {
-        color: '#FFFFFF',
+        color: colors.white,
         fontWeight: '800',
         fontSize: 13,
     },
@@ -333,13 +358,19 @@ const getStyles = (colors) => StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         backgroundColor: colors.white,
-        borderRadius: 12,
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-        gap: 8,
+        borderRadius: 16,
+        paddingHorizontal: 16,
+        paddingVertical: 14,
+        gap: 10,
+        marginTop: 4,
+        shadowColor: colors.black,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
+        elevation: 3,
     },
     searchPlaceholder: {
-        fontSize: 14,
+        fontSize: 15,
         color: colors.textSecondary,
     },
     // Sections
@@ -365,25 +396,33 @@ const getStyles = (colors) => StyleSheet.create({
     },
     // Catégories
     categoriesRow: {
-        gap: 12,
+        gap: 16,
+        paddingHorizontal: 4,
+        paddingVertical: 8,
     },
     categoryItem: {
         alignItems: 'center',
-        width: 72,
+        width: 76,
     },
     categoryIcon: {
-        width: 56,
-        height: 56,
-        borderRadius: 16,
+        width: 60,
+        height: 60,
+        borderRadius: 20,
+        backgroundColor: colors.white,
         alignItems: 'center',
         justifyContent: 'center',
-        marginBottom: 6,
+        marginBottom: 8,
+        shadowColor: colors.black,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.06,
+        shadowRadius: 6,
+        elevation: 2,
     },
     categoryLabel: {
-        fontSize: 11,
+        fontSize: 12,
         color: colors.textSecondary,
         textAlign: 'center',
-        fontWeight: '500',
+        fontWeight: '600',
     },
     // État vide
     emptyState: {

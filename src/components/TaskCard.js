@@ -1,23 +1,23 @@
 // ===========================================
 // TaskCard.js — TerangaJob
-// Carte d'affichage d'une tâche
+// Carte d'affichage d'une tâche — Design Premium
 // ===========================================
 
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Animated } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import colors from '../constants/colors';
+import { useNavigation } from '@react-navigation/native';
 import categories from '../constants/categories';
 import { useTheme } from '../contexts/ThemeContext';
+import Avatar from './ui/Avatar';
 
 const TaskCard = ({ task, onPress, onLongPress, style }) => {
-    const { colors } = useTheme(); // On récupère les couleurs du thème actuel
+    const navigation = useNavigation();
+    const { colors } = useTheme();
     const styles = getStyles(colors);
 
-    // Trouver la catégorie
     const category = categories.find((c) => c.id === task.category);
 
-    // Formatter le budget
     const formatBudget = (amount, type) => {
         if (!amount) return 'À négocier';
         const formatted = new Intl.NumberFormat('fr-SN').format(amount);
@@ -26,7 +26,6 @@ const TaskCard = ({ task, onPress, onLongPress, style }) => {
         return `${formatted} FCFA`;
     };
 
-    // Formatter la date relative
     const formatDate = (timestamp) => {
         if (!timestamp) return '';
         const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
@@ -39,14 +38,17 @@ const TaskCard = ({ task, onPress, onLongPress, style }) => {
     };
 
     const statusConfig = {
-        open: { label: 'Disponible', color: colors.success },
-        assigned: { label: 'Assignée', color: colors.accent },
-        in_progress: { label: 'En cours', color: colors.info },
-        completed: { label: 'Terminée', color: colors.textLight },
-        cancelled: { label: 'Annulée', color: colors.error },
+        open: { label: 'Disponible', color: '#10B981', bg: '#10B98115', icon: 'clock-outline' },
+        assigned: { label: 'Assignée', color: '#F59E0B', bg: '#F59E0B15', icon: 'account-check' },
+        in_progress: { label: 'En cours', color: '#3B82F6', bg: '#3B82F615', icon: 'progress-clock' },
+        done: { label: 'Fait', color: '#8B5CF6', bg: '#8B5CF615', icon: 'check-circle' },
+        completed: { label: 'Terminée', color: '#6B7280', bg: '#6B728015', icon: 'check-all' },
+        cancelled: { label: 'Annulée', color: '#EF4444', bg: '#EF444415', icon: 'close-circle' },
     };
 
     const status = statusConfig[task.status] || statusConfig.open;
+    const budgetText = formatBudget(task.budget, task.budgetType);
+    const isNegotiable = task.budgetType === 'negotiable' || !task.budget;
 
     return (
         <TouchableOpacity
@@ -55,59 +57,119 @@ const TaskCard = ({ task, onPress, onLongPress, style }) => {
             onLongPress={onLongPress}
             activeOpacity={0.85}
         >
-            {/* Header : catégorie + urgence */}
-            <View style={styles.header}>
-                <View style={[styles.categoryBadge, { backgroundColor: category?.color + '20' }]}>
-                    <MaterialCommunityIcons
-                        name={category?.icon || 'briefcase'}
-                        size={14}
-                        color={category?.color || colors.primary}
-                    />
-                    <Text style={[styles.categoryLabel, { color: category?.color || colors.primary }]}>
-                        {category?.labelFr || task.category}
-                    </Text>
-                </View>
-                <View style={styles.indicators}>
-                    {task.isUrgent && (
-                        <View style={styles.urgentBadge}>
-                            <MaterialCommunityIcons name="lightning-bolt" size={12} color={colors.urgent} />
-                            <Text style={styles.urgentText}>Urgent</Text>
+            {/* Left accent bar */}
+            <View style={[styles.accentBar, { backgroundColor: status.color }]} />
+
+            <View style={styles.cardContent}>
+                {/* Header: Category + Status + Urgence */}
+                <View style={styles.header}>
+                    <View style={styles.headerLeft}>
+                        {category && (
+                            <View style={[styles.categoryBadge, { backgroundColor: category.color + '15' }]}>
+                                <MaterialCommunityIcons
+                                    name={category.icon || 'briefcase'}
+                                    size={13}
+                                    color={category.color || colors.primary}
+                                />
+                                <Text style={[styles.categoryLabel, { color: category.color || colors.primary }]}>
+                                    {category.labelFr || task.category}
+                                </Text>
+                            </View>
+                        )}
+                        {task.isMultiUser && (
+                            <View style={styles.multiBadge}>
+                                <MaterialCommunityIcons name="account-group" size={12} color="#8B5CF6" />
+                                <Text style={styles.multiText}>
+                                    Collectif{task.maxProviders ? ` (${task.assignedProviders?.length || 0}/${task.maxProviders})` : ''}
+                                </Text>
+                            </View>
+                        )}
+                    </View>
+                    <View style={styles.headerRight}>
+                        {task.isUrgent && (
+                            <View style={styles.urgentBadge}>
+                                <MaterialCommunityIcons name="lightning-bolt" size={11} color="#DC2626" />
+                                <Text style={styles.urgentText}>Urgent</Text>
+                            </View>
+                        )}
+                        <View style={[styles.statusBadge, { backgroundColor: status.bg }]}>
+                            <MaterialCommunityIcons name={status.icon} size={11} color={status.color} />
+                            <Text style={[styles.statusText, { color: status.color }]}>
+                                {status.label}
+                            </Text>
                         </View>
-                    )}
-                    <View style={[styles.statusDot, { backgroundColor: status.color }]} />
+                    </View>
                 </View>
-            </View>
 
-            {/* Titre */}
-            <Text style={styles.title} numberOfLines={2}>
-                {task.title}
-            </Text>
-
-            {/* Description */}
-            {task.description ? (
-                <Text style={styles.description} numberOfLines={2}>
-                    {task.description}
+                {/* Title */}
+                <Text style={styles.title} numberOfLines={2}>
+                    {task.title}
                 </Text>
-            ) : null}
 
-            {/* Footer : localisation + budget + date */}
-            <View style={styles.footer}>
-                <View style={styles.footerLeft}>
-                    <View style={styles.infoItem}>
-                        <MaterialCommunityIcons name="map-marker" size={13} color={colors.textLight} />
-                        <Text style={styles.infoText} numberOfLines={1}>
-                            {task.ville || task.region || 'Sénégal'}
-                        </Text>
-                    </View>
-                    <View style={styles.infoItem}>
-                        <MaterialCommunityIcons name="account-multiple" size={13} color={colors.textLight} />
-                        <Text style={styles.infoText}>{task.applicantsCount || 0} candidats</Text>
-                    </View>
-                </View>
-                <View style={styles.footerRight}>
-                    <Text style={styles.budget}>
-                        {formatBudget(task.budget, task.budgetType)}
+                {/* Description */}
+                {task.description ? (
+                    <Text style={styles.description} numberOfLines={2}>
+                        {task.description}
                     </Text>
+                ) : null}
+
+                {/* Budget Banner */}
+                <View style={[styles.budgetBanner, isNegotiable && styles.budgetBannerNegotiable]}>
+                    <MaterialCommunityIcons
+                        name={isNegotiable ? 'handshake-outline' : 'cash'}
+                        size={16}
+                        color={isNegotiable ? '#F59E0B' : colors.primary}
+                    />
+                    <Text style={[styles.budgetText, isNegotiable && styles.budgetTextNegotiable]}>
+                        {budgetText}
+                    </Text>
+                </View>
+
+                {/* Footer */}
+                <View style={styles.footer}>
+                    <View style={styles.footerLeft}>
+                        {/* Author */}
+                        <TouchableOpacity
+                            style={styles.authorSection}
+                            onPress={() => {
+                                if (task.clientId) {
+                                    navigation.navigate('PublicProfile', { userId: task.clientId });
+                                }
+                            }}
+                        >
+                            <Avatar
+                                photoURL={task.clientPhotoURL}
+                                firstName={task.clientName || '?'}
+                                size={22}
+                            />
+                            <Text style={styles.authorName} numberOfLines={1}>
+                                {task.clientName || 'Utilisateur'}
+                            </Text>
+                            {task.clientVerified && (
+                                <MaterialCommunityIcons name="check-decagram" size={12} color="#10B981" />
+                            )}
+                        </TouchableOpacity>
+
+                        <View style={styles.metaRow}>
+                            <View style={[styles.metaItem, { flex: 1 }]}>
+                                <MaterialCommunityIcons name="map-marker-outline" size={14} color={colors.textLight} />
+                                <Text style={styles.metaText} numberOfLines={1}>
+                                    {[task.zone, task.ville, task.region].filter(Boolean).join(', ') || 'Sénégal'}
+                                </Text>
+                            </View>
+                            <View style={styles.metaDot} />
+                            <View style={styles.metaItem}>
+                                <MaterialCommunityIcons name="account-multiple-outline" size={12} color={colors.textLight} />
+                                <Text style={styles.metaText}>{task.applicantsCount || 0}</Text>
+                            </View>
+                            <View style={styles.metaDot} />
+                            <View style={styles.metaItem}>
+                                <MaterialCommunityIcons name="eye-outline" size={12} color={colors.textLight} />
+                                <Text style={styles.metaText}>{task.viewsCount || 0}</Text>
+                            </View>
+                        </View>
+                    </View>
+
                     <Text style={styles.date}>{formatDate(task.createdAt)}</Text>
                 </View>
             </View>
@@ -118,104 +180,184 @@ const TaskCard = ({ task, onPress, onLongPress, style }) => {
 const getStyles = (colors) => StyleSheet.create({
     card: {
         backgroundColor: colors.card,
-        borderRadius: 14,
-        padding: 16,
+        borderRadius: 16,
         marginVertical: 6,
-        shadowColor: colors.black,
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 8,
-        elevation: 3,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.08,
+        shadowRadius: 12,
+        elevation: 4,
+        flexDirection: 'row',
+        overflow: 'hidden',
+    },
+    accentBar: {
+        width: 4,
+        borderTopLeftRadius: 16,
+        borderBottomLeftRadius: 16,
+    },
+    cardContent: {
+        flex: 1,
+        padding: 14,
+        paddingLeft: 12,
     },
     header: {
         flexDirection: 'row',
         justifyContent: 'space-between',
+        alignItems: 'flex-start',
+        marginBottom: 10,
+    },
+    headerLeft: {
+        flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: 8,
+        gap: 6,
+        flex: 1,
+        flexWrap: 'wrap',
+    },
+    headerRight: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        marginLeft: 8,
     },
     categoryBadge: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 20,
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 12,
         gap: 4,
     },
     categoryLabel: {
-        fontSize: 11,
-        fontWeight: '600',
+        fontSize: 10,
+        fontWeight: '700',
+        textTransform: 'uppercase',
+        letterSpacing: 0.3,
     },
-    indicators: {
+    multiBadge: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
+        backgroundColor: '#8B5CF615',
+        paddingHorizontal: 7,
+        paddingVertical: 3,
+        borderRadius: 12,
+        gap: 3,
+    },
+    multiText: {
+        fontSize: 10,
+        fontWeight: '600',
+        color: '#8B5CF6',
     },
     urgentBadge: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: colors.urgentBackground,
-        paddingHorizontal: 8,
+        backgroundColor: '#FEE2E2',
+        paddingHorizontal: 6,
         paddingVertical: 3,
         borderRadius: 10,
         gap: 2,
     },
     urgentText: {
+        fontSize: 9,
+        fontWeight: '800',
+        color: '#DC2626',
+        textTransform: 'uppercase',
+    },
+    statusBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 7,
+        paddingVertical: 3,
+        borderRadius: 10,
+        gap: 3,
+    },
+    statusText: {
         fontSize: 10,
         fontWeight: '700',
-        color: colors.urgent,
-    },
-    statusDot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
     },
     title: {
         fontSize: 15,
         fontWeight: '700',
         color: colors.textPrimary,
         marginBottom: 4,
-        lineHeight: 22,
+        lineHeight: 21,
     },
     description: {
         fontSize: 13,
         color: colors.textSecondary,
-        marginBottom: 12,
+        marginBottom: 10,
         lineHeight: 18,
+    },
+    budgetBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: colors.primary + '08',
+        paddingHorizontal: 10,
+        paddingVertical: 7,
+        borderRadius: 10,
+        marginBottom: 10,
+        alignSelf: 'flex-start',
+    },
+    budgetBannerNegotiable: {
+        backgroundColor: '#F59E0B10',
+    },
+    budgetText: {
+        fontSize: 14,
+        fontWeight: '800',
+        color: colors.primary,
+    },
+    budgetTextNegotiable: {
+        color: '#F59E0B',
+        fontWeight: '700',
     },
     footer: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'flex-end',
-        marginTop: 8,
-        borderTopWidth: 1,
+        borderTopWidth: StyleSheet.hairlineWidth,
         borderTopColor: colors.divider,
         paddingTop: 10,
     },
     footerLeft: {
         flex: 1,
-        gap: 4,
+        gap: 6,
     },
-    infoItem: {
+    authorSection: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+    },
+    authorName: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: colors.textSecondary,
+        maxWidth: 120,
+    },
+    metaRow: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 4,
     },
-    infoText: {
-        fontSize: 12,
-        color: colors.textLight,
+    metaItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 2,
     },
-    footerRight: {
-        alignItems: 'flex-end',
-    },
-    budget: {
-        fontSize: 14,
-        fontWeight: '800',
-        color: colors.primary,
-    },
-    date: {
+    metaText: {
         fontSize: 11,
         color: colors.textLight,
-        marginTop: 2,
+    },
+    metaDot: {
+        width: 3,
+        height: 3,
+        borderRadius: 1.5,
+        backgroundColor: colors.textLight,
+        opacity: 0.4,
+    },
+    date: {
+        fontSize: 10,
+        color: colors.textLight,
+        fontWeight: '500',
     },
 });
 

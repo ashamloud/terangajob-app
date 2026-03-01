@@ -14,13 +14,13 @@ import { getFunctions } from 'firebase/functions';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const firebaseConfig = {
-    apiKey: "AIzaSyDMYmAHIAizjkg9Wb8jVjRwS5yuLhaAHAo",
-    authDomain: "terangajob-f3024.firebaseapp.com",
-    projectId: "terangajob-f3024",
-    storageBucket: "terangajob-f3024.firebasestorage.app",
-    messagingSenderId: "645022095119",
-    appId: "1:645022095119:web:5198cb3b03b020eb84907a",
-    measurementId: "G-2EM1JKLBNG",
+    apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
+    authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
+    storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
+    messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+    appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
+    measurementId: process.env.EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID,
 };
 
 // Initialiser Firebase
@@ -40,4 +40,11 @@ const storage = getStorage(app);
 // Initialiser Functions
 const functions = getFunctions(app);
 
-export { app, auth, db, storage, functions };
+// Configuration Supabase (Hybrid)
+const supabaseConfig = {
+    url: process.env.EXPO_PUBLIC_SUPABASE_URL,
+    anonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
+};
+
+export { app, auth, db, storage, functions, supabaseConfig };
+

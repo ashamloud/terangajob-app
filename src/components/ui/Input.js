@@ -1,8 +1,3 @@
-// ===========================================
-// Composant Input — TerangaJob
-// Champ de saisie réutilisable
-// ===========================================
-
 import React, { useState } from 'react';
 import {
     View,
@@ -12,7 +7,7 @@ import {
     TouchableOpacity,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import colors from '../../constants/colors';
+import { useTheme } from '../../contexts/ThemeContext';
 
 const Input = ({
     label,
@@ -33,8 +28,11 @@ const Input = ({
     onFocus,
     onBlur,
 }) => {
+    const { colors } = useTheme();
     const [isFocused, setIsFocused] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
+
+    const styles = getStyles(colors);
 
     const handleFocus = () => {
         setIsFocused(true);
@@ -64,7 +62,7 @@ const Input = ({
                     styles.inputContainer,
                     {
                         borderColor: getBorderColor(),
-                        backgroundColor: editable ? colors.white : colors.background,
+                        backgroundColor: editable ? colors.card : colors.background,
                     },
                     multiline && { minHeight: numberOfLines * 40 },
                 ]}
@@ -122,7 +120,7 @@ const Input = ({
     );
 };
 
-const styles = StyleSheet.create({
+const getStyles = (colors) => StyleSheet.create({
     container: {
         marginBottom: 16,
     },

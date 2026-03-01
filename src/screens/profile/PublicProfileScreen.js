@@ -11,8 +11,9 @@ import {
     ScrollView,
     TouchableOpacity,
     ActivityIndicator,
-    SafeAreaView,
+    Alert,
 } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
 import Avatar from '../../components/ui/Avatar';
@@ -21,21 +22,41 @@ import Card from '../../components/ui/Card';
 import Rating from '../../components/ui/Rating';
 import TaskCard from '../../components/TaskCard';
 import i18n from '../../i18n';
-import { getUserProfile } from '../../services/authService';
+import { useAuth } from '../../contexts/AuthContext';
+import { getUserProfile, toggleLikeProfile, checkIfLiked } from '../../services/authService';
 import { getReviewsForUser } from '../../services/reviewService';
 import { getMyTasks } from '../../services/taskService';
+import { getOrCreateConversation } from '../../services/messageService';
 import { formatDate } from '../../utils/formatters';
 
 const PublicProfileScreen = ({ route, navigation }) => {
     const { userId } = route.params;
     const { colors } = useTheme();
+    const insets = useSafeAreaInsets();
+    const { user: currentUser } = useAuth();
     const [user, setUser] = useState(null);
+    const [isLiked, setIsLiked] = useState(false);
+    const [likesCount, setLikesCount] = useState(0);
     const [reviews, setReviews] = useState([]);
     const [postedTasks, setPostedTasks] = useState([]);
     const [completedTasksCount, setCompletedTasksCount] = useState(0);
     const [loading, setLoading] = useState(true);
+    const [liking, setLiking] = useState(false);
+    const [startingChat, setStartingChat] = useState(false);
 
-    const styles = getStyles(colors);
+    // Debug pour la visibilité du bouton like
+    useEffect(() => {
+        console.log('[PublicProfileScreen] States:', {
+            hasCurrentUser: !!currentUser,
+            currentUserId: currentUser?.uid,
+            targetUserId: userId,
+            isSameUser: currentUser?.uid === userId,
+            isLiked,
+            likesCount
+        });
+    }, [currentUser, userId, isLiked, likesCount]);
+
+    const styles = getStyles(colors, insets);
 
     const loadProfileData = useCallback(async () => {
         setLoading(true);
@@ -48,6 +69,14 @@ const PublicProfileScreen = ({ route, navigation }) => {
 
             if (profileRes.success) {
                 setUser(profileRes.user);
+                setLikesCount(profileRes.user.likesCount || 0);
+            }
+
+            if (currentUser) {
+                const likedRes = await checkIfLiked(currentUser.uid, userId);
+                if (likedRes.success) {
+                    setIsLiked(likedRes.liked);
+                }
             }
 
             if (reviewsRes.success) {
@@ -64,11 +93,30 @@ const PublicProfileScreen = ({ route, navigation }) => {
         } finally {
             setLoading(false);
         }
-    }, [userId]);
+    }, [userId, currentUser?.uid]);
 
     useEffect(() => {
         loadProfileData();
     }, [loadProfileData]);
+
+    const handleLike = async () => {
+        if (!currentUser || currentUser.uid === userId || liking) return;
+
+        setLiking(true);
+        const newIsLiked = !isLiked;
+
+        // Optimistic UI
+        setIsLiked(newIsLiked);
+        setLikesCount(prev => newIsLiked ? prev + 1 : Math.max(0, prev - 1));
+
+        const result = await toggleLikeProfile(currentUser.uid, userId);
+        if (!result.success) {
+            // Rollback
+            setIsLiked(!newIsLiked);
+            setLikesCount(prev => !newIsLiked ? prev + 1 : Math.max(0, prev - 1));
+        }
+        setLiking(false);
+    };
 
     if (loading) {
         return (
@@ -92,67 +140,161 @@ const PublicProfileScreen = ({ route, navigation }) => {
 
     return (
         <SafeAreaView style={styles.container}>
-            {/* Header / Navigation */}
-            <View style={styles.header}>
-                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconButton}>
-                    <MaterialCommunityIcons name="arrow-left" size={24} color={colors.textPrimary} />
-                </TouchableOpacity>
-                <Text style={styles.headerTitle}>{i18n.t('publicProfile.title')}</Text>
-                <View style={{ width: 40 }} />
-            </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-                {/* Profile Top Section */}
-                <View style={styles.profileTop}>
-                    <Avatar
-                        photoURL={user.photoURL}
-                        firstName={user.prenom}
-                        lastName={user.nom}
-                        size={100}
-                        style={styles.avatar}
-                    />
+
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 20) + 40 }]}>
+                {/* Cover Banner (Now scrolls with page) */}
+                <View style={[styles.coverBanner, { height: 140, paddingTop: insets.top || 10 }]}>
+                    <View style={styles.header}>
+                        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.navBtnWrapper}>
+                            <View style={styles.navBtnOverlay}>
+                                <MaterialCommunityIcons name="arrow-left" size={24} color="#FFFFFF" />
+                            </View>
+                        </TouchableOpacity>
+                        <View style={styles.titleContainer}>
+                            <Text style={styles.headerTitle} numberOfLines={1}>{i18n.t('publicProfile.title')}</Text>
+                        </View>
+                        <View style={{ width: 44 }} />
+                    </View>
+                </View>
+                {/* Profile Top Section - Overlapping Avatar */}
+                <View style={styles.avatarContainer}>
+                    <View style={styles.avatarWrapperWithShadow}>
+                        <Avatar
+                            photoURL={user.photoURL}
+                            firstName={user.prenom}
+                            lastName={user.nom}
+                            size={100}
+                        />
+                        {user.isVerified && (
+                            <View style={styles.verifiedBadgeLarge}>
+                                <MaterialCommunityIcons name="check-decagram" size={28} color={colors.verified || '#10B981'} />
+                            </View>
+                        )}
+                    </View>
+                </View>
+
+                {/* Info Section */}
+                <View style={styles.infoSection}>
                     <Text style={styles.userName}>{user.prenom} {user.nom}</Text>
 
                     <View style={styles.badgeRow}>
-                        {user.isVerified && (
-                            <Badge
-                                label={i18n.t('profile.verified')}
-                                variant="success"
-                                icon="check-decagram"
-                                size="sm"
-                            />
-                        )}
                         <Badge
-                            label={i18n.t(`profile.level.${user.level || 'beginner'}`)}
+                            label={i18n.t(`profile.level.${user.level || 'debutant'}`)}
                             variant="primary"
                             size="sm"
                         />
                     </View>
 
-                    <Text style={styles.location}>
-                        <MaterialCommunityIcons name="map-marker" size={14} color={colors.textSecondary} />
-                        {" "}{user.city || user.ville}, {user.region}
-                    </Text>
+                    <View style={styles.locationContainer}>
+                        <MaterialCommunityIcons name="map-marker-outline" size={14} color={colors.textLight} />
+                        <Text style={styles.locationText}>
+                            {[user.zone, user.ville || user.city, user.region].filter(Boolean).join(', ') || 'Sénégal'}
+                        </Text>
+                    </View>
                 </View>
 
                 {/* Stats Section */}
                 <Card style={styles.statsCard}>
                     <View style={styles.statItem}>
+                        <Text style={styles.statValue}>{likesCount}</Text>
+                        <MaterialCommunityIcons name="heart" size={12} color={colors.error} />
+                        <Text
+                            style={styles.statLabel}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                        >{i18n.t('profile.stats.likes')}</Text>
+                    </View>
+                    <View style={styles.statDivider} />
+                    <View style={styles.statItem}>
                         <Text style={styles.statValue}>{user.rating || 0}</Text>
                         <Rating rating={user.rating || 0} size={12} showValue={false} />
-                        <Text style={styles.statLabel}>{i18n.t('profile.stats.rating')}</Text>
+                        <Text
+                            style={styles.statLabel}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                        >{i18n.t('profile.stats.rating')}</Text>
                     </View>
                     <View style={styles.statDivider} />
                     <View style={styles.statItem}>
                         <Text style={styles.statValue}>{completedTasksCount}</Text>
-                        <Text style={styles.statLabel}>{i18n.t('profile.stats.tasksCompleted')}</Text>
+                        <Text
+                            style={styles.statLabel}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                        >{i18n.t('profile.stats.tasksCompleted')}</Text>
                     </View>
                     <View style={styles.statDivider} />
                     <View style={styles.statItem}>
                         <Text style={styles.statValue}>{user.totalReviews || 0}</Text>
-                        <Text style={styles.statLabel}>{i18n.t('profile.stats.reviews')}</Text>
+                        <Text
+                            style={styles.statLabel}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                        >{i18n.t('profile.stats.reviews')}</Text>
                     </View>
                 </Card>
+
+                {/* Actions Row */}
+                {currentUser && currentUser.uid !== userId && (
+                    <View style={styles.actionRow}>
+                        <TouchableOpacity
+                            style={[
+                                styles.actionButton,
+                                styles.likeActionButton,
+                                isLiked && { backgroundColor: colors.error, borderColor: colors.error }
+                            ]}
+                            onPress={handleLike}
+                            activeOpacity={0.8}
+                        >
+                            <MaterialCommunityIcons
+                                name={isLiked ? "heart" : "heart-outline"}
+                                size={22}
+                                color={isLiked ? colors.white : colors.error}
+                            />
+                            <Text
+                                style={[styles.actionButtonText, isLiked ? styles.likedText : styles.unlikedText]}
+                                numberOfLines={1}
+                                adjustsFontSizeToFit
+                            >
+                                {isLiked ? 'Recommandé' : 'Recommander'}
+                            </Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            style={[styles.actionButton, styles.contactActionButton]}
+                            onPress={async () => {
+                                if (startingChat) return;
+                                setStartingChat(true);
+                                try {
+                                    const res = await getOrCreateConversation(currentUser.uid, user.uid);
+                                    if (res.success) {
+                                        navigation.navigate('Chat', {
+                                            conversationId: res.conversationId,
+                                            otherUserId: user.uid,
+                                            otherUserName: `${user.prenom} ${user.nom}`
+                                        });
+                                    } else {
+                                        Alert.alert('Erreur', 'Impossible de démarrer la conversation.');
+                                    }
+                                } catch (e) {
+                                    Alert.alert('Erreur', 'Une erreur est survenue.');
+                                    console.error(e);
+                                } finally {
+                                    setStartingChat(false);
+                                }
+                            }}
+                            activeOpacity={0.8}
+                        >
+                            {startingChat ? (
+                                <ActivityIndicator size="small" color={colors.white} />
+                            ) : (
+                                <MaterialCommunityIcons name="message-text-outline" size={22} color={colors.white} />
+                            )}
+                            <Text style={[styles.actionButtonText, { color: colors.white }]}>Contacter</Text>
+                        </TouchableOpacity>
+                    </View>
+                )}
 
                 {/* About Section */}
                 <View style={styles.section}>
@@ -188,10 +330,29 @@ const PublicProfileScreen = ({ route, navigation }) => {
                     ) : (
                         reviews.map((review) => (
                             <Card key={review.id} style={styles.reviewCard}>
-                                <View style={styles.reviewHeader}>
-                                    <Rating rating={review.rating} size={14} showValue={false} />
-                                    <Text style={styles.reviewDate}>{formatDate(review.createdAt?.toDate())}</Text>
-                                </View>
+                                <TouchableOpacity
+                                    style={styles.reviewHeader}
+                                    onPress={() => {
+                                        if (review.reviewerId) {
+                                            navigation.push('PublicProfile', { userId: review.reviewerId });
+                                        }
+                                    }}
+                                >
+                                    <View style={styles.reviewerTop}>
+                                        <Avatar
+                                            photoURL={review.reviewerPhotoURL}
+                                            firstName={review.reviewerName || 'U'}
+                                            size={32}
+                                        />
+                                        <View style={styles.reviewerInfo}>
+                                            <Text style={styles.reviewerName}>
+                                                {review.reviewerName && review.reviewerName !== 'Utilisateur' ? review.reviewerName : 'Utilisateur TerangaJob'}
+                                            </Text>
+                                            <Text style={styles.reviewDate}>{formatDate(review.createdAt?.toDate())}</Text>
+                                        </View>
+                                    </View>
+                                    <Rating value={review.rating || 0} size={14} showValue={false} />
+                                </TouchableOpacity>
                                 <Text style={styles.reviewComment}>{review.comment}</Text>
                             </Card>
                         ))
@@ -216,7 +377,7 @@ const PublicProfileScreen = ({ route, navigation }) => {
     );
 };
 
-const getStyles = (colors) => StyleSheet.create({
+const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: colors.background,
@@ -226,57 +387,74 @@ const getStyles = (colors) => StyleSheet.create({
         alignItems: 'center',
         padding: 20,
     },
+    coverBanner: {
+        backgroundColor: colors.primary,
+        width: '100%',
+        borderBottomLeftRadius: 20,
+        borderBottomRightRadius: 20,
+    },
     header: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: 16,
-        paddingVertical: 12,
-        borderBottomWidth: 1,
-        borderBottomColor: colors.divider,
+        paddingBottom: 12,
+    },
+    navBtnWrapper: { padding: 4 },
+    navBtnOverlay: {
+        width: 38, height: 38, borderRadius: 19,
+        backgroundColor: 'rgba(255,255,255,0.25)',
+        alignItems: 'center', justifyContent: 'center',
     },
     headerTitle: {
-        fontSize: 18,
+        fontSize: 17,
         fontWeight: '700',
-        color: colors.textPrimary,
+        color: '#FFFFFF',
+        textAlign: 'center',
     },
-    iconButton: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        justifyContent: 'center',
+    titleContainer: {
+        flex: 1,
         alignItems: 'center',
-        backgroundColor: colors.surface,
+        justifyContent: 'center',
     },
     scrollContent: {
         paddingBottom: 40,
     },
-    profileTop: {
+    avatarContainer: {
         alignItems: 'center',
-        paddingVertical: 30,
+        marginTop: -50, // Negative margin to overlap the cover banner
     },
-    avatar: {
-        marginBottom: 16,
+    avatarWrapperWithShadow: {
+        position: 'relative',
+        borderRadius: 50,
+        backgroundColor: colors.white, // Border effect
+        padding: 4,
         shadowColor: colors.black,
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.1,
         shadowRadius: 8,
-        elevation: 5,
+        elevation: 6,
+    },
+    verifiedBadgeLarge: {
+        position: 'absolute', bottom: 0, right: 0,
+        backgroundColor: colors.white, borderRadius: 16, padding: 2,
+    },
+    infoSection: {
+        alignItems: 'center', paddingHorizontal: 20, paddingTop: 12, marginBottom: 20,
     },
     userName: {
-        fontSize: 24,
-        fontWeight: '700',
-        color: colors.textPrimary,
-        marginBottom: 8,
+        fontSize: 22, fontWeight: '800', color: colors.textPrimary, marginBottom: 8,
     },
     badgeRow: {
         flexDirection: 'row',
         gap: 8,
-        marginBottom: 12,
+        marginBottom: 8,
     },
-    location: {
-        fontSize: 14,
-        color: colors.textSecondary,
+    locationContainer: {
+        flexDirection: 'row', alignItems: 'center', gap: 4,
+    },
+    locationText: {
+        fontSize: 13, color: colors.textLight,
     },
     statsCard: {
         flexDirection: 'row',
@@ -362,11 +540,26 @@ const getStyles = (colors) => StyleSheet.create({
     reviewHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
-        marginBottom: 8,
+        alignItems: 'center',
+        marginBottom: 12,
+    },
+    reviewerTop: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+    },
+    reviewerInfo: {
+        justifyContent: 'center',
+    },
+    reviewerName: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: colors.textPrimary,
     },
     reviewDate: {
         fontSize: 12,
         color: colors.textLight,
+        marginTop: 2,
     },
     reviewComment: {
         fontSize: 14,
@@ -390,9 +583,47 @@ const getStyles = (colors) => StyleSheet.create({
         backgroundColor: colors.primary,
         borderRadius: 25,
     },
-    backButtonText: {
+    actionRow: {
+        flexDirection: 'row',
+        paddingHorizontal: 20,
+        gap: 12,
+        marginBottom: 25,
+    },
+    actionButton: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        paddingVertical: 12,
+        borderRadius: 12,
+        elevation: 2,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+    },
+    likeActionButton: {
+        backgroundColor: colors.white,
+        borderWidth: 1.5,
+        borderColor: colors.error,
+    },
+    contactActionButton: {
+        backgroundColor: colors.primary,
+    },
+    actionButtonText: {
+        fontSize: 14,
+        fontWeight: '700',
+    },
+    likedText: {
         color: colors.white,
-        fontWeight: '600',
+    },
+    unlikedText: {
+        color: colors.error,
+    },
+    // On surcharge le bouton like quand il est activé
+    headerLikeButton: {
+        // conservé au cas où mais plus utilisé
     },
 });
 

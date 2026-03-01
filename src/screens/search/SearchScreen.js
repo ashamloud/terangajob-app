@@ -6,52 +6,83 @@
 import React, { useState, useCallback } from 'react';
 import {
     View, Text, StyleSheet, FlatList, TextInput,
-    TouchableOpacity, ActivityIndicator,
+    TouchableOpacity, ActivityIndicator, ScrollView, Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import colors from '../../constants/colors';
+
 import TaskCard from '../../components/TaskCard';
 import CategoryPicker from '../../components/CategoryPicker';
 import { getAvailableTasks } from '../../services/taskService';
+import regions from '../../constants/regions';
 
 import { useTheme } from '../../contexts/ThemeContext';
 
 const SearchScreen = ({ navigation }) => {
     const { colors } = useTheme(); // On récupère les couleurs du thème actuel
+    const insets = useSafeAreaInsets();
     const [query, setQuery] = useState('');
     const [selectedCategory, setSelectedCategory] = useState(null);
+    const [selectedRegion, setSelectedRegion] = useState('');
+    const [selectedVille, setSelectedVille] = useState('');
+    const [showFilters, setShowFilters] = useState(false);
+
     const [tasks, setTasks] = useState([]);
     const [loading, setLoading] = useState(false);
     const [searched, setSearched] = useState(false);
 
     // On génère les styles dynamiquement
-    const styles = getStyles(colors);
+    const styles = getStyles(colors, insets);
+
+    // Charger les tâches au montage
+    React.useEffect(() => {
+        handleSearch();
+    }, []);
 
     const handleSearch = useCallback(async () => {
         setLoading(true);
         setSearched(true);
-        const result = await getAvailableTasks({ category: selectedCategory || undefined });
+        const result = await getAvailableTasks({
+            category: selectedCategory || undefined,
+            region: selectedRegion || undefined,
+            ville: selectedVille || undefined
+        });
         if (result.success) {
-            const filtered = query.trim()
-                ? result.tasks.filter((t) =>
+            let filtered = result.tasks;
+
+            // Filtre par texte (titre/description) seulement désormais
+            if (query.trim()) {
+                filtered = filtered.filter((t) =>
                     t.title.toLowerCase().includes(query.toLowerCase()) ||
                     (t.description || '').toLowerCase().includes(query.toLowerCase())
-                )
-                : result.tasks;
+                );
+            }
+
             setTasks(filtered);
+        } else {
+            console.error('Erreur recherche:', result.error);
+            if (result.error?.includes('index')) {
+                Alert.alert(
+                    "Index Firestore manquant",
+                    `Cette recherche nécessite un index. Voici le message complet de Firebase :\n\n${result.error}`,
+                    [{ text: "OK" }]
+                );
+            }
         }
         setLoading(false);
-    }, [query, selectedCategory]);
+    }, [query, selectedCategory, selectedRegion, selectedVille]);
 
     const handleCategorySelect = async (cat) => {
         setSelectedCategory(cat);
-        setLoading(true);
-        setSearched(true);
-        const result = await getAvailableTasks({ category: cat || undefined });
-        if (result.success) setTasks(result.tasks);
-        setLoading(false);
+        // On ne recharge pas automatiquement si on a des filtres avancés,
+        // on laisse le useEffect ou le handleSearch faire le travail.
+        // Mais pour la fluidité, on déclenche une recherche.
+        setTimeout(() => handleSearch(), 0);
     };
+
+    // Obtenir la liste des villes pour la région sélectionnée
+    const currentRegionObj = regions.find(r => r.name === selectedRegion);
+    const availableVilles = currentRegionObj ? currentRegionObj.villes : [];
 
     return (
         <SafeAreaView style={styles.container} edges={['top']}>
@@ -59,24 +90,83 @@ const SearchScreen = ({ navigation }) => {
                 <Text style={styles.title}>Recherche</Text>
             </View>
 
-            {/* Barre de recherche */}
-            <View style={styles.searchBar}>
-                <MaterialCommunityIcons name="magnify" size={20} color={colors.textLight} />
-                <TextInput
-                    style={styles.searchInput}
-                    placeholder="Chercher une tâche..."
-                    placeholderTextColor={colors.textLight}
-                    value={query}
-                    onChangeText={setQuery}
-                    onSubmitEditing={handleSearch}
-                    returnKeyType="search"
-                />
-                {query.length > 0 && (
-                    <TouchableOpacity onPress={() => { setQuery(''); setTasks([]); setSearched(false); }}>
-                        <MaterialCommunityIcons name="close-circle" size={18} color={colors.textLight} />
-                    </TouchableOpacity>
-                )}
+            {/* Barre de recherche et Filtres */}
+            <View style={styles.searchContainer}>
+                <View style={styles.searchBar}>
+                    <MaterialCommunityIcons name="magnify" size={20} color={colors.textLight} />
+                    <TextInput
+                        style={styles.searchInput}
+                        placeholder="Chercher une tâche..."
+                        placeholderTextColor={colors.textLight}
+                        value={query}
+                        onChangeText={setQuery}
+                        onSubmitEditing={handleSearch}
+                        returnKeyType="search"
+                    />
+                    {query.length > 0 && (
+                        <TouchableOpacity onPress={() => { setQuery(''); setTimeout(handleSearch, 0); }}>
+                            <MaterialCommunityIcons name="close-circle" size={18} color={colors.textLight} />
+                        </TouchableOpacity>
+                    )}
+                </View>
+                <TouchableOpacity
+                    style={[styles.filterBtn, (selectedRegion || selectedVille) && styles.filterBtnActive]}
+                    onPress={() => setShowFilters(!showFilters)}
+                >
+                    <MaterialCommunityIcons
+                        name="tune-variant"
+                        size={22}
+                        color={(selectedRegion || selectedVille) ? '#fff' : colors.primary}
+                    />
+                </TouchableOpacity>
             </View>
+
+            {/* Panneau de filtres déroulant */}
+            {showFilters && (
+                <View style={styles.filtersPanel}>
+                    <Text style={styles.filterLabel}>Région</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll}>
+                        <TouchableOpacity
+                            style={[styles.filterChip, !selectedRegion && styles.filterChipActive]}
+                            onPress={() => { setSelectedRegion(''); setSelectedVille(''); handleSearch(); }}
+                        >
+                            <Text style={[styles.filterChipText, !selectedRegion && styles.filterChipTextActive]}>Toutes</Text>
+                        </TouchableOpacity>
+                        {regions.map(r => (
+                            <TouchableOpacity
+                                key={r.id}
+                                style={[styles.filterChip, selectedRegion === r.name && styles.filterChipActive]}
+                                onPress={() => { setSelectedRegion(r.name); setSelectedVille(''); setTimeout(handleSearch, 0); }}
+                            >
+                                <Text style={[styles.filterChipText, selectedRegion === r.name && styles.filterChipTextActive]}>{r.name}</Text>
+                            </TouchableOpacity>
+                        ))}
+                    </ScrollView>
+
+                    {selectedRegion && availableVilles.length > 0 && (
+                        <>
+                            <Text style={styles.filterLabel}>Ville / Département</Text>
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll}>
+                                <TouchableOpacity
+                                    style={[styles.filterChip, !selectedVille && styles.filterChipActive]}
+                                    onPress={() => { setSelectedVille(''); setTimeout(handleSearch, 0); }}
+                                >
+                                    <Text style={[styles.filterChipText, !selectedVille && styles.filterChipTextActive]}>Toutes</Text>
+                                </TouchableOpacity>
+                                {availableVilles.map((ville, idx) => (
+                                    <TouchableOpacity
+                                        key={idx}
+                                        style={[styles.filterChip, selectedVille === ville && styles.filterChipActive]}
+                                        onPress={() => { setSelectedVille(ville); setTimeout(handleSearch, 0); }}
+                                    >
+                                        <Text style={[styles.filterChipText, selectedVille === ville && styles.filterChipTextActive]}>{ville}</Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </ScrollView>
+                        </>
+                    )}
+                </View>
+            )}
 
             {/* Filtres catégorie */}
             <View style={styles.categoryRow}>
@@ -114,7 +204,7 @@ const SearchScreen = ({ navigation }) => {
                         </View>
                     }
                     showsVerticalScrollIndicator={false}
-                    contentContainerStyle={{ paddingBottom: 100 }}
+                    contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 80 }}
                 />
             ) : (
                 <View style={styles.placeholder}>
@@ -126,26 +216,55 @@ const SearchScreen = ({ navigation }) => {
     );
 };
 
-const getStyles = (colors) => StyleSheet.create({
+const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
     title: { fontSize: 22, fontWeight: '800', color: colors.textPrimary },
-    searchBar: {
+    searchContainer: {
         flexDirection: 'row', alignItems: 'center', gap: 10,
-        backgroundColor: colors.white, borderRadius: 14,
-        paddingHorizontal: 14, paddingVertical: 12,
         marginHorizontal: 16, marginVertical: 10,
-        shadowColor: colors.black, shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.06, shadowRadius: 4, elevation: 2,
     },
+    searchBar: {
+        flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10,
+        backgroundColor: colors.surface, borderRadius: 20,
+        paddingHorizontal: 16, paddingVertical: 12,
+        borderWidth: 1, borderColor: colors.divider,
+    },
+    filterBtn: {
+        width: 48, height: 48, borderRadius: 24,
+        backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center',
+        borderWidth: 1, borderColor: colors.divider,
+    },
+    filterBtnActive: {
+        backgroundColor: colors.primary,
+    },
+    filtersPanel: {
+        backgroundColor: colors.white, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.divider,
+        marginBottom: 10,
+    },
+    filterLabel: {
+        fontSize: 13, fontWeight: '700', color: colors.textSecondary,
+        paddingHorizontal: 16, marginBottom: 8, marginTop: 4,
+    },
+    filterScroll: { paddingHorizontal: 12, marginBottom: 8 },
+    filterChip: {
+        paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
+        backgroundColor: colors.surface, marginHorizontal: 4,
+        borderWidth: 1, borderColor: colors.divider,
+    },
+    filterChipActive: {
+        backgroundColor: colors.primary, borderColor: colors.primary,
+    },
+    filterChipText: { fontSize: 13, color: colors.textSecondary, fontWeight: '500' },
+    filterChipTextActive: { color: colors.white, fontWeight: '700' },
     searchInput: { flex: 1, fontSize: 15, color: colors.textPrimary },
     categoryRow: { paddingVertical: 6 },
     resultCount: { fontSize: 13, color: colors.textSecondary, paddingHorizontal: 16, marginVertical: 6 },
-    empty: { alignItems: 'center', paddingTop: 60 },
-    emptyText: { fontSize: 16, fontWeight: '600', color: colors.textSecondary, marginTop: 16 },
-    emptySubtext: { fontSize: 13, color: colors.textLight, marginTop: 4 },
-    placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 40 },
-    placeholderText: { fontSize: 15, color: colors.textLight, textAlign: 'center', lineHeight: 22 },
+    empty: { alignItems: 'center', paddingTop: 80 },
+    emptyText: { fontSize: 18, fontWeight: '700', color: colors.textPrimary, marginTop: 16 },
+    emptySubtext: { fontSize: 14, color: colors.textSecondary, marginTop: 6 },
+    placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 50 },
+    placeholderText: { fontSize: 16, color: colors.textSecondary, textAlign: 'center', lineHeight: 24, fontWeight: '500' },
 });
 
 export default SearchScreen;

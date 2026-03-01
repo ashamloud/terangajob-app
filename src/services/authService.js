@@ -10,6 +10,7 @@ import {
     sendPasswordResetEmail,
     updateProfile,
     PhoneAuthProvider,
+    GoogleAuthProvider,
     signInWithCredential,
 } from 'firebase/auth';
 import {
@@ -23,9 +24,13 @@ import {
     where,
     serverTimestamp,
     increment,
+    deleteDoc,
 } from 'firebase/firestore';
 import { auth, db } from '../../firebaseConfig';
 import { generateReferralCode } from '../utils/helpers';
+import { notifyUser } from './notificationService';
+import { updateClientInTasks, updateApplicantInApplications } from './taskService';
+import i18n from '../i18n';
 
 // ===========================================
 // INSCRIPTION PAR EMAIL
@@ -67,15 +72,11 @@ export const registerWithEmail = async (email, password, userData) => {
             lastSeen: serverTimestamp(),
             referralCode: generateReferralCode(),
             referredBy: userData.referredBy || '',
+            referralRewardPaid: false,
             isBanned: false,
         };
 
         await setDoc(doc(db, 'users', user.uid), userDoc);
-
-        // 4. Récompenser le parrain si code présent
-        if (userData.referredBy) {
-            processReferralReward(userData.referredBy).catch(() => { });
-        }
 
         return { success: true, user: { ...userDoc, uid: user.uid } };
     } catch (error) {
@@ -192,15 +193,11 @@ export const completeProfile = async (uid, userData) => {
             lastSeen: serverTimestamp(),
             referralCode: generateReferralCode(),
             referredBy: userData.referredBy || '',
+            referralRewardPaid: false,
             isBanned: false,
         };
 
         await setDoc(doc(db, 'users', uid), userDoc);
-
-        // Récompenser le parrain si code présent
-        if (userData.referredBy) {
-            processReferralReward(userData.referredBy).catch(() => { });
-        }
 
         return { success: true, user: userDoc };
     } catch (error) {
@@ -242,18 +239,6 @@ export const logout = async () => {
 // ===========================================
 // RÉCUPÉRER LE PROFIL UTILISATEUR
 // ===========================================
-export const getUserProfile = async (uid) => {
-    try {
-        const userDocSnap = await getDoc(doc(db, 'users', uid));
-        if (userDocSnap.exists()) {
-            return { success: true, user: { uid, ...userDocSnap.data() } };
-        }
-        return { success: false, error: 'Profil non trouvé' };
-    } catch (error) {
-        return { success: false, error: error.message };
-    }
-};
-
 // ===========================================
 // METTRE À JOUR LE PROFIL
 // ===========================================
@@ -263,6 +248,13 @@ export const updateUserProfile = async (uid, data) => {
             ...data,
             lastSeen: serverTimestamp(),
         });
+
+        // Propager les changements vers les tâches et candidatures si nécessaire
+        if (data.prenom || data.nom || data.photoURL !== undefined || data.isVerified !== undefined) {
+            updateClientInTasks(uid, data).catch(() => { });
+            updateApplicantInApplications(uid, data).catch(() => { });
+        }
+
         return { success: true };
     } catch (error) {
         return { success: false, error: error.message };
@@ -308,6 +300,62 @@ const getErrorMessage = (errorCode) => {
 };
 
 // ===========================================
+// CONNEXION / INSCRIPTION GOOGLE
+// ===========================================
+export const loginWithGoogle = async (idToken, accessToken = null) => {
+    try {
+        const credential = GoogleAuthProvider.credential(idToken, accessToken);
+        const userCredential = await signInWithCredential(auth, credential);
+        const user = userCredential.user;
+
+        // Vérifier si l'utilisateur existe dans Firestore
+        const userDocSnap = await getDoc(doc(db, 'users', user.uid));
+
+        if (userDocSnap.exists()) {
+            await updateDoc(doc(db, 'users', user.uid), {
+                isOnline: true,
+                lastSeen: serverTimestamp(),
+            });
+            return { success: true, user: { uid: user.uid, ...userDocSnap.data() } };
+        } else {
+            // Créer un nouveau profil
+            const [prenom, ...nomParts] = (user.displayName || 'Utilisateur').split(' ');
+            const nom = nomParts.join(' ') || '';
+
+            const userDoc = {
+                uid: user.uid,
+                nom: nom,
+                prenom: prenom,
+                telephone: user.phoneNumber || '',
+                email: user.email,
+                photoURL: user.photoURL || '',
+                region: '',
+                ville: '',
+                role: 'les_deux',
+                isVerified: false,
+                identityDocumentURL: '',
+                rating: 0,
+                totalReviews: 0,
+                level: 'debutant',
+                walletBalance: 0,
+                createdAt: serverTimestamp(),
+                isOnline: true,
+                lastSeen: serverTimestamp(),
+                referralCode: generateReferralCode(),
+                referredBy: '',
+                referralRewardPaid: false,
+                isBanned: false,
+            };
+
+            await setDoc(doc(db, 'users', user.uid), userDoc);
+            return { success: true, user: userDoc };
+        }
+    } catch (error) {
+        return { success: false, error: getErrorMessage(error.code) };
+    }
+};
+
+// ===========================================
 // RÉCUPÉRER LES FILLEULS (personnes parrainées)
 // ===========================================
 export const getReferrals = async (referralCode) => {
@@ -328,7 +376,7 @@ export const getReferrals = async (referralCode) => {
 // ===========================================
 // RÉCOMPENSER LE PARRAIN
 // ===========================================
-export const processReferralReward = async (referralCode) => {
+export const processReferralReward = async (referralCode, referredUserId = null) => {
     try {
         if (!referralCode) return { success: false };
 
@@ -341,14 +389,118 @@ export const processReferralReward = async (referralCode) => {
         if (snapshot.empty) return { success: false, error: 'Code parrainage invalide' };
 
         const referrerId = snapshot.docs[0].id;
-        const REFERRAL_BONUS = 500; // FCFA
+        const REFERRAL_BONUS = 250; // FCFA
 
         // Créditer le parrain
         await updateDoc(doc(db, 'users', referrerId), {
             walletBalance: increment(REFERRAL_BONUS),
         });
 
+        // Envoyer une notification au parrain
+        notifyUser(
+            referrerId,
+            'payment',
+            i18n.t('notifications.referralBonusTitle'),
+            i18n.t('notifications.referralBonusBody', { amount: REFERRAL_BONUS })
+        ).catch(() => { });
+
+        // Créditer aussi le filleul s'il est vérifié
+        if (referredUserId) {
+            const referredSnap = await getDoc(doc(db, 'users', referredUserId));
+            if (referredSnap.exists() && referredSnap.data().isVerified) {
+                await updateDoc(doc(db, 'users', referredUserId), {
+                    walletBalance: increment(REFERRAL_BONUS),
+                    referralRewardPaid: true,
+                });
+
+                notifyUser(
+                    referredUserId,
+                    'payment',
+                    'Bonus de parrainage reçu ! 🎁',
+                    `Félicitations ! Vous avez reçu ${REFERRAL_BONUS} FCFA de bonus de parrainage.`,
+                    { type: 'referral_bonus' }
+                ).catch(() => { });
+            }
+        }
+
         return { success: true, referrerId, bonus: REFERRAL_BONUS };
+    } catch (error) {
+        return { success: false, error: error.message };
+    }
+};
+
+/**
+ * S'assure qu'un utilisateur possède un code de parrainage (génère si manquant)
+ */
+export const ensureReferralCode = async (uid) => {
+    try {
+        const userRef = doc(db, 'users', uid);
+        const userSnap = await getDoc(userRef);
+
+        if (userSnap.exists()) {
+            const data = userSnap.data();
+            if (!data.referralCode) {
+                const newCode = generateReferralCode();
+                await updateDoc(userRef, { referralCode: newCode });
+                return { success: true, referralCode: newCode };
+            }
+            return { success: true, referralCode: data.referralCode };
+        }
+        return { success: false, error: 'Utilisateur non trouvé' };
+    } catch (error) {
+        return { success: false, error: error.message };
+    }
+};
+
+/**
+ * Like ou Unlike un profil utilisateur
+ */
+export const toggleLikeProfile = async (likerId, targetId) => {
+    try {
+        if (!likerId || !targetId || likerId === targetId) {
+            return { success: false, error: 'Opération invalide' };
+        }
+
+        const likeId = `${likerId}_${targetId}`;
+        const likeRef = doc(db, 'profileLikes', likeId);
+        const likeSnap = await getDoc(likeRef);
+
+        const targetUserRef = doc(db, 'users', targetId);
+
+        if (likeSnap.exists()) {
+            // Retirer le like
+            await deleteDoc(likeRef);
+            await updateDoc(targetUserRef, {
+                likesCount: increment(-1)
+            });
+            return { success: true, liked: false };
+        } else {
+            // Ajouter le like
+            await setDoc(likeRef, {
+                likerId,
+                targetId,
+                createdAt: serverTimestamp()
+            });
+            await updateDoc(targetUserRef, {
+                likesCount: increment(1)
+            });
+            return { success: true, liked: true };
+        }
+    } catch (error) {
+        console.error('[authService] Error toggleLikeProfile:', error);
+        return { success: false, error: error.message };
+    }
+};
+
+/**
+ * Vérifie si un utilisateur a déjà liké un profil
+ */
+export const checkIfLiked = async (likerId, targetId) => {
+    try {
+        if (!likerId || !targetId) return { success: true, liked: false };
+        const likeId = `${likerId}_${targetId}`;
+        const likeSnap = await getDoc(doc(db, 'profileLikes', likeId));
+        return { success: true, liked: likeSnap.exists() };
     } catch (error) {
         return { success: false, error: error.message };
     }

@@ -13,28 +13,38 @@ import {
     KeyboardAvoidingView,
     Platform,
     Alert,
+    Image,
+    ActivityIndicator,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
-import colors from '../../constants/colors';
+
 import regions from '../../constants/regions';
 import i18n from '../../i18n';
 import {
-    isValidEmail,
-    isValidPassword,
-    passwordsMatch,
     isRequired,
     isValidPhone,
+    isValidEmail,
+    passwordsMatch,
 } from '../../utils/validators';
+
+import * as WebBrowser from 'expo-web-browser';
+import * as Google from 'expo-auth-session/providers/google';
+import * as AuthSession from 'expo-auth-session';
+
+WebBrowser.maybeCompleteAuthSession();
 
 import { useTheme } from '../../contexts/ThemeContext';
 
+const isValidPassword = (password) => password && password.length >= 6;
 const RegisterScreen = ({ navigation }) => {
-    const { register } = useAuth();
+    const { register, googleLogin } = useAuth();
     const { colors } = useTheme(); // On récupère les couleurs du thème actuel
+    const insets = useSafeAreaInsets();
 
     // Étape du formulaire (1: infos, 2: localisation & rôle)
     const [step, setStep] = useState(1);
@@ -54,13 +64,61 @@ const RegisterScreen = ({ navigation }) => {
 
     // Erreurs
     const [errors, setErrors] = useState({});
+    const [googleLoading, setGoogleLoading] = useState(false);
+
+    const [request, response, promptAsync] = Google.useAuthRequest({
+        expoClientId: "614731203185-r972mivr02bvsgbbfe23te99uaffnjrp.apps.googleusercontent.com",
+        webClientId: "614731203185-r972mivr02bvsgbbfe23te99uaffnjrp.apps.googleusercontent.com",
+        androidClientId: "614731203185-auuhfpf7mkgt02cv1265u0sjr2t1rq9l.apps.googleusercontent.com",
+        iosClientId: "614731203185-leras5cad6oi3rarikl2nbp46l804vql.apps.googleusercontent.com",
+        scopes: ['openid', 'profile', 'email'],
+    });
+
+    // Afficher le redirect URI dans les logs pour aider l'utilisateur
+    React.useEffect(() => {
+        if (request) {
+            console.log("[Google Auth - Register] Redirect URI:", request.redirectUri);
+        }
+    }, [request]);
+
+    React.useEffect(() => {
+        if (response?.type === 'success') {
+            const { id_token, access_token } = response.params;
+            const idToken = id_token || response.authentication?.idToken;
+            const accessToken = access_token || response.authentication?.accessToken;
+
+            console.log('[Google Auth - Register] Response success:', {
+                hasIdToken: !!idToken,
+                hasAccessToken: !!accessToken
+            });
+
+            if (idToken) {
+                handleGoogleLogin(idToken, null);
+            } else if (accessToken) {
+                handleGoogleLogin(null, accessToken);
+            } else {
+                Alert.alert('Erreur', 'Impossible de récupérer le token Google.');
+            }
+        } else if (response?.type === 'error') {
+            Alert.alert('Erreur Google', response.error?.message || 'La connexion Google a échoué.');
+        }
+    }, [response]);
+
+    const handleGoogleLogin = async (idToken, accessToken) => {
+        setGoogleLoading(true);
+        const result = await googleLogin(idToken, accessToken);
+        setGoogleLoading(false);
+        if (!result.success) {
+            Alert.alert(i18n.t('common.error'), result.error);
+        }
+    };
 
     // Dropdowns
     const [showRegionPicker, setShowRegionPicker] = useState(false);
     const [showVillePicker, setShowVillePicker] = useState(false);
 
     // On génère les styles dynamiquement
-    const styles = getStyles(colors);
+    const styles = getStyles(colors, insets);
 
     // Villes de la région sélectionnée
     const getVilles = () => {
@@ -149,7 +207,7 @@ const RegisterScreen = ({ navigation }) => {
         >
             <StatusBar style="light" />
             <ScrollView
-                contentContainerStyle={styles.scrollContent}
+                contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 20) }]}
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
             >
@@ -249,6 +307,29 @@ const RegisterScreen = ({ navigation }) => {
                                 iconPosition="right"
                                 style={styles.submitButton}
                             />
+
+                            {/* --- Google Auth temporairement masqué ---
+                            <View style={styles.dividerRow}>
+                                <View style={styles.dividerLine} />
+                                <Text style={styles.dividerText}>{i18n.t('common.or') || 'ou'}</Text>
+                                <View style={styles.dividerLine} />
+                            </View>
+
+                            <TouchableOpacity
+                                style={styles.googleButton}
+                                onPress={() => promptAsync()}
+                                disabled={googleLoading || !request}
+                            >
+                                {googleLoading ? (
+                                    <ActivityIndicator size="small" color={colors.textPrimary} />
+                                ) : (
+                                    <>
+                                        <MaterialCommunityIcons name="google" size={20} color="#DB4437" />
+                                        <Text style={styles.googleButtonText}>Continuer avec Google</Text>
+                                    </>
+                                )}
+                            </TouchableOpacity>
+                            */}
                         </>
                     )}
 
@@ -438,7 +519,7 @@ const RegisterScreen = ({ navigation }) => {
     );
 };
 
-const getStyles = (colors) => StyleSheet.create({
+const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: colors.primary,
@@ -628,6 +709,44 @@ const getStyles = (colors) => StyleSheet.create({
         fontSize: 14,
         fontWeight: '700',
         color: colors.primary,
+    },
+    // Divider
+    dividerRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginVertical: 20,
+    },
+    dividerLine: {
+        flex: 1,
+        height: 1,
+        backgroundColor: colors.divider,
+    },
+    dividerText: {
+        marginHorizontal: 12,
+        fontSize: 14,
+        color: colors.textSecondary,
+    },
+    // Google Button
+    googleButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 14,
+        borderRadius: 12,
+        borderWidth: 1.5,
+        borderColor: colors.divider,
+        backgroundColor: colors.white,
+        marginBottom: 24,
+        gap: 12,
+    },
+    googleIcon: {
+        width: 20,
+        height: 20,
+    },
+    googleButtonText: {
+        fontSize: 15,
+        fontWeight: '600',
+        color: colors.textPrimary,
     },
 });
 

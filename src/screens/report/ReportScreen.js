@@ -8,9 +8,9 @@ import {
     View, Text, StyleSheet, TouchableOpacity,
     TextInput, Alert, ActivityIndicator, ScrollView,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import colors from '../../constants/colors';
+
 import { useAuth } from '../../contexts/AuthContext';
 import { createReport } from '../../services/reportService';
 import i18n from '../../i18n';
@@ -29,12 +29,13 @@ const ReportScreen = ({ route, navigation }) => {
     const { targetId, targetType, targetName } = route.params || {};
     const { user } = useAuth();
     const { colors } = useTheme(); // On récupère les couleurs du thème actuel
+    const insets = useSafeAreaInsets();
     const [selectedReason, setSelectedReason] = useState(null);
     const [description, setDescription] = useState('');
     const [submitting, setSubmitting] = useState(false);
 
     // On génère les styles dynamiquement
-    const styles = getStyles(colors);
+    const styles = getStyles(colors, insets);
 
     const handleSubmit = async () => {
         if (!selectedReason) {
@@ -74,7 +75,7 @@ const ReportScreen = ({ route, navigation }) => {
                 <View style={{ width: 40 }} />
             </View>
 
-            <ScrollView contentContainerStyle={styles.content}>
+            <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 20) + 40 }]}>
                 {/* Cible */}
                 <View style={styles.targetCard}>
                     <MaterialCommunityIcons
@@ -152,7 +153,7 @@ const ReportScreen = ({ route, navigation }) => {
     );
 };
 
-const getStyles = (colors) => StyleSheet.create({
+const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     navbar: {
         flexDirection: 'row', alignItems: 'center',

@@ -1,6 +1,6 @@
 // ===========================================
 // taskService.js — TerangaJob
-// CRUD des tâches + recherche sur Firestore
+// CRUD des tâches + workflow métier complet
 // ===========================================
 
 import {
@@ -18,17 +18,89 @@ import {
     onSnapshot,
     serverTimestamp,
     increment,
+    writeBatch,
+    Timestamp,
 } from 'firebase/firestore';
 import { db } from '../../firebaseConfig';
+import { createEscrow, releaseEscrow, refundEscrow, createMultiEscrow, releaseMultiEscrows } from './paymentService';
+import { notifyUser } from './notificationService';
 
 const TASKS_COLLECTION = 'tasks';
 const APPLICATIONS_COLLECTION = 'applications';
+
+// ===========================================
+// NETTOYAGE DES ANCIENNES TÂCHES (15 JOURS)
+// ===========================================
+export const cleanupOldTasks = async () => {
+    try {
+        const fifteenDaysAgo = new Timestamp(
+            Math.floor((Date.now() - 15 * 24 * 60 * 60 * 1000) / 1000),
+            0
+        );
+
+        const q = query(
+            collection(db, TASKS_COLLECTION),
+            where('status', 'in', ['completed', 'cancelled']),
+            where('updatedAt', '<', fifteenDaysAgo)
+        );
+
+        const snapshot = await getDocs(q);
+        if (snapshot.empty) return { success: true, count: 0 };
+
+        const batch = writeBatch(db);
+        snapshot.docs.forEach((d) => {
+            batch.delete(d.ref);
+        });
+
+        await batch.commit();
+        return { success: true, count: snapshot.size };
+    } catch (error) {
+        console.error('Erreur cleanup tâches:', error);
+        return { success: false, error: error.message };
+    }
+};
+
+// ===========================================
+// VÉRIFIER LIMITE TÂCHES UTILISATEURS NON-VÉRIFIÉS
+// ===========================================
+export const checkUnverifiedLimit = async (uid) => {
+    try {
+        const userSnap = await getDoc(doc(db, 'users', uid));
+        if (!userSnap.exists()) return { allowed: false, error: 'Utilisateur non trouvé' };
+
+        const userData = userSnap.data();
+        if (userData.isVerified) return { allowed: true };
+
+        // Compter les tâches terminées par l'utilisateur (en tant que prestataire)
+        const q = query(
+            collection(db, APPLICATIONS_COLLECTION),
+            where('applicantId', '==', uid),
+            where('status', '==', 'accepted')
+        );
+        const snapshot = await getDocs(q);
+        const completedCount = snapshot.size;
+
+        if (completedCount >= 5) {
+            return {
+                allowed: false,
+                error: 'Les utilisateurs non-vérifiés ne peuvent pas réaliser plus de 5 tâches. Veuillez vérifier votre identité pour continuer.'
+            };
+        }
+        return { allowed: true, remaining: 5 - completedCount };
+    } catch (error) {
+        return { allowed: true }; // On ne bloque pas en cas d'erreur technique
+    }
+};
 
 // ===========================================
 // CRÉER UNE TÂCHE
 // ===========================================
 export const createTask = async (uid, taskData) => {
     try {
+        // 1. Récupérer les infos fraîches du client pour la dénormalisation
+        const userSnap = await getDoc(doc(db, 'users', uid));
+        const userData = userSnap.exists() ? userSnap.data() : {};
+
         const task = {
             clientId: uid,
             title: taskData.title,
@@ -40,9 +112,18 @@ export const createTask = async (uid, taskData) => {
             region: taskData.region,
             ville: taskData.ville || '',
             isUrgent: taskData.isUrgent || false,
+            isMultiUser: taskData.isMultiUser || false,
+            maxProviders: taskData.isMultiUser ? (taskData.maxProviders || 2) : 1,
             photos: taskData.photos || [],
-            status: 'open', // open | assigned | in_progress | completed | cancelled
+
+            // Dénormalisation des infos client
+            clientName: `${userData.prenom || ''} ${userData.nom || ''}`.trim() || 'Utilisateur',
+            clientPhotoURL: userData.photoURL || '',
+            clientVerified: userData.isVerified || false,
+
+            status: 'open', // open | assigned | in_progress | done | completed | cancelled
             assignedTo: null,
+            assignedProviders: [], // Pour tâches multi-user
             applicantsCount: 0,
             viewsCount: 0,
             createdAt: serverTimestamp(),
@@ -76,35 +157,28 @@ export const getTaskById = async (taskId) => {
 // ===========================================
 export const getAvailableTasks = async (filters = {}) => {
     try {
-        let q = query(
-            collection(db, TASKS_COLLECTION),
-            // where('status', '==', 'open'),
-            // orderBy('createdAt', 'desc'),
-            limit(filters.limit || 30)
-        );
+        let q = collection(db, TASKS_COLLECTION);
+        const constraints = [where('status', '==', 'open')];
 
         if (filters.category) {
-            q = query(
-                collection(db, TASKS_COLLECTION),
-                // where('status', '==', 'open'),
-                where('category', '==', filters.category),
-                // orderBy('createdAt', 'desc'),
-                limit(filters.limit || 30)
-            );
+            constraints.push(where('category', '==', filters.category));
         }
 
         if (filters.region) {
-            q = query(
-                collection(db, TASKS_COLLECTION),
-                // where('status', '==', 'open'),
-                where('region', '==', filters.region),
-                // orderBy('createdAt', 'desc'),
-                limit(filters.limit || 30)
-            );
+            constraints.push(where('region', '==', filters.region));
         }
+
+        if (filters.ville) {
+            constraints.push(where('ville', '==', filters.ville));
+        }
+
+        constraints.push(limit(filters.limit || 30));
+
+        q = query(q, ...constraints);
 
         const snapshot = await getDocs(q);
         const tasks = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+
         return { success: true, tasks };
     } catch (error) {
         return { success: false, error: error.message };
@@ -119,10 +193,10 @@ export const getMyTasks = async (uid) => {
         const q = query(
             collection(db, TASKS_COLLECTION),
             where('clientId', '==', uid),
-            // orderBy('createdAt', 'desc')
         );
         const snapshot = await getDocs(q);
         const tasks = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+
         return { success: true, tasks };
     } catch (error) {
         return { success: false, error: error.message };
@@ -134,13 +208,27 @@ export const getMyTasks = async (uid) => {
 // ===========================================
 export const getAssignedTasks = async (uid) => {
     try {
-        const q = query(
+        // Tâches assignées directement (single provider)
+        const q1 = query(
             collection(db, TASKS_COLLECTION),
             where('assignedTo', '==', uid),
-            // orderBy('createdAt', 'desc')
         );
-        const snapshot = await getDocs(q);
-        const tasks = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        const snapshot1 = await getDocs(q1);
+        const tasks1 = snapshot1.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+        // Tâches multi-user où l'utilisateur est dans assignedProviders
+        const q2 = query(
+            collection(db, TASKS_COLLECTION),
+            where('assignedProviders', 'array-contains', uid),
+        );
+        const snapshot2 = await getDocs(q2);
+        const tasks2 = snapshot2.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+        // Dédupliquer
+        const taskMap = {};
+        [...tasks1, ...tasks2].forEach(t => { taskMap[t.id] = t; });
+        const tasks = Object.values(taskMap);
+
         return { success: true, tasks };
     } catch (error) {
         return { success: false, error: error.message };
@@ -163,13 +251,143 @@ export const updateTask = async (taskId, data) => {
 };
 
 // ===========================================
-// CHANGER LE STATUT D'UNE TÂCHE
+// CHANGER LE STATUT D'UNE TÂCHE (OWNER ONLY)
+// Le propriétaire ne peut que annuler ou terminer
 // ===========================================
-export const updateTaskStatus = async (taskId, status, assignedTo = null) => {
+export const updateTaskStatus = async (taskId, status, userId = null) => {
     try {
+        const taskSnap = await getDoc(doc(db, TASKS_COLLECTION, taskId));
+        if (!taskSnap.exists()) return { success: false, error: 'Tâche non trouvée' };
+
+        const taskData = taskSnap.data();
+
+        // Vérifier que le statut a est final (seul owner peut annuler ou terminer)
+        if (status !== 'cancelled' && status !== 'completed') {
+            return { success: false, error: 'Vous ne pouvez que annuler ou terminer une tâche.' };
+        }
+
+        if (taskData.status === 'completed' || taskData.status === 'cancelled') {
+            return { success: false, error: 'Cette tâche ne peut plus être modifiée.' };
+        }
+
         const updateData = { status, updatedAt: serverTimestamp() };
-        if (assignedTo) updateData.assignedTo = assignedTo;
+
+        // --- LIBÉRATION / REMBOURSEMENT PAIEMENT ---
+        if (status === 'completed') {
+            if (taskData.isMultiUser && taskData.escrowIds && taskData.escrowIds.length > 0) {
+                // Multi-user: libérer tous les escrows
+                const releaseResult = await releaseMultiEscrows(taskData.escrowIds);
+                if (!releaseResult.success) {
+                    console.error('Erreur libération multi-escrow:', releaseResult.error);
+                }
+                // Notifier tous les prestataires
+                for (const providerId of (taskData.assignedProviders || [])) {
+                    const share = taskData.budget / (taskData.assignedProviders?.length || 1);
+                    let commission = share * 0.05;
+                    if (commission > 10000) commission = 10000;
+                    const net = share - commission;
+                    notifyUser(providerId, 'payment', 'Paiement reçu ! 💰',
+                        `Vous avez reçu ${Math.round(net).toLocaleString()} FCFA pour la tâche "${taskData.title}".`,
+                        { taskId }
+                    ).catch(() => { });
+                }
+            } else if (taskData.escrowId) {
+                // Single user: libérer l'escrow
+                const releaseResult = await releaseEscrow(taskData.escrowId);
+                if (!releaseResult.success) {
+                    console.error('Erreur libération escrow:', releaseResult.error);
+                }
+                // Notifier le prestataire
+                if (taskData.assignedTo) {
+                    let commission = taskData.budget * 0.05;
+                    if (commission > 10000) commission = 10000;
+                    const net = taskData.budget - commission;
+                    notifyUser(taskData.assignedTo, 'payment', 'Paiement reçu ! 💰',
+                        `Vous avez reçu ${Math.round(net).toLocaleString()} FCFA pour la tâche "${taskData.title}".`,
+                        { taskId }
+                    ).catch(() => { });
+                }
+            }
+        }
+
+        if (status === 'cancelled') {
+            // Rembourser les escrows
+            if (taskData.isMultiUser && taskData.escrowIds && taskData.escrowIds.length > 0) {
+                for (const eid of taskData.escrowIds) {
+                    await refundEscrow(eid).catch(e => console.error('Erreur remboursement:', e));
+                }
+            } else if (taskData.escrowId) {
+                await refundEscrow(taskData.escrowId).catch(e => console.error('Erreur remboursement:', e));
+            }
+            // Notifier les prestataires concernés
+            const providers = taskData.isMultiUser
+                ? (taskData.assignedProviders || [])
+                : (taskData.assignedTo ? [taskData.assignedTo] : []);
+            for (const pid of providers) {
+                notifyUser(pid, 'task', 'Tâche annulée ❌',
+                    `La tâche "${taskData.title}" a été annulée. Le paiement sera remboursé.`,
+                    { taskId }
+                ).catch(() => { });
+            }
+        }
+
         await updateDoc(doc(db, TASKS_COLLECTION, taskId), updateData);
+        return { success: true };
+    } catch (error) {
+        return { success: false, error: error.message };
+    }
+};
+
+// ===========================================
+// PRESTATAIRE MARQUE UNE TÂCHE COMME "FAIT"
+// ===========================================
+export const markTaskAsDone = async (taskId, providerId) => {
+    try {
+        const taskSnap = await getDoc(doc(db, TASKS_COLLECTION, taskId));
+        if (!taskSnap.exists()) return { success: false, error: 'Tâche non trouvée' };
+
+        const taskData = taskSnap.data();
+
+        // Vérifier que la tâche est en cours
+        if (taskData.status !== 'in_progress' && taskData.status !== 'assigned') {
+            return { success: false, error: 'Cette tâche n\'est pas en cours.' };
+        }
+
+        // Vérifier que le prestataire est bien assigné
+        const isAssigned = taskData.assignedTo === providerId ||
+            (taskData.assignedProviders || []).includes(providerId);
+        if (!isAssigned) {
+            return { success: false, error: 'Vous n\'êtes pas assigné à cette tâche.' };
+        }
+
+        // Mettre à jour le statut de l'application du prestataire
+        const appsQ = query(
+            collection(db, APPLICATIONS_COLLECTION),
+            where('taskId', '==', taskId),
+            where('applicantId', '==', providerId),
+            where('status', '==', 'accepted')
+        );
+        const appsSnap = await getDocs(appsQ);
+        if (!appsSnap.empty) {
+            await updateDoc(doc(db, APPLICATIONS_COLLECTION, appsSnap.docs[0].id), {
+                providerStatus: 'done',
+                doneAt: serverTimestamp(),
+            });
+        }
+
+        // Le prestataire a terminé, on marque la tâche comme "done" en attente de validation
+        // et non pas "completed" pour ne pas déclencher le paiement
+        await updateDoc(doc(db, TASKS_COLLECTION, taskId), {
+            status: 'done',
+            updatedAt: serverTimestamp(),
+        });
+
+        // Notifier le propriétaire que le prestataire a terminé
+        notifyUser(taskData.clientId, 'task', 'Travail terminé par le prestataire ✅',
+            `Le prestataire a marqué la tâche "${taskData.title}" comme terminée. Veuillez vérifier son travail et valider le paiement.`,
+            { taskId }
+        ).catch(() => { });
+
         return { success: true };
     } catch (error) {
         return { success: false, error: error.message };
@@ -193,6 +411,12 @@ export const deleteTask = async (taskId) => {
 // ===========================================
 export const applyToTask = async (taskId, applicantId, message = '') => {
     try {
+        // Vérifier la limite pour les non-vérifiés
+        const limitCheck = await checkUnverifiedLimit(applicantId);
+        if (!limitCheck.allowed) {
+            return { success: false, error: limitCheck.error };
+        }
+
         // Vérifier si déjà postulé
         const existingQ = query(
             collection(db, APPLICATIONS_COLLECTION),
@@ -204,12 +428,24 @@ export const applyToTask = async (taskId, applicantId, message = '') => {
             return { success: false, error: 'Vous avez déjà postulé à cette tâche.' };
         }
 
-        // Créer la candidature
+        // 3. Récupérer les infos fraîches de l'habitué (applicant) pour la dénormalisation
+        const userSnap = await getDoc(doc(db, 'users', applicantId));
+        const userData = userSnap.exists() ? userSnap.data() : {};
+
+        // 4. Créer la candidature
         await addDoc(collection(db, APPLICATIONS_COLLECTION), {
             taskId,
             applicantId,
             message,
+
+            // Dénormalisation des infos candidat
+            applicantName: `${userData.prenom || ''} ${userData.nom || ''}`.trim() || 'Utilisateur',
+            applicantPhotoURL: userData.photoURL || '',
+            applicantVerified: userData.isVerified || false,
+            applicantRating: userData.rating || 0,
+
             status: 'pending', // pending | accepted | rejected
+            providerStatus: null, // null | done
             createdAt: serverTimestamp(),
         });
 
@@ -232,7 +468,6 @@ export const getTaskApplications = async (taskId) => {
         const q = query(
             collection(db, APPLICATIONS_COLLECTION),
             where('taskId', '==', taskId),
-            // orderBy('createdAt', 'asc')
         );
         const snapshot = await getDocs(q);
         const applications = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -248,8 +483,7 @@ export const getTaskApplications = async (taskId) => {
 export const subscribeToTasks = (filters = {}, onUpdate, onError) => {
     let q = query(
         collection(db, TASKS_COLLECTION),
-        // where('status', '==', 'open'),
-        // orderBy('createdAt', 'desc'),
+        where('status', '==', 'open'),
         limit(30)
     );
 
@@ -273,22 +507,42 @@ export const incrementTaskViews = async (taskId) => {
 // ===========================================
 // ACCEPTER UNE CANDIDATURE
 // ===========================================
-export const acceptApplication = async (taskId, applicationId, applicantId) => {
+export const acceptApplication = async (taskId, applicationId, applicantId, finalBudget = null) => {
     try {
-        // Mettre à jour la candidature
+        const taskRef = doc(db, TASKS_COLLECTION, taskId);
+        const taskSnap = await getDoc(taskRef);
+        if (!taskSnap.exists()) throw new Error('Tâche non trouvée');
+
+        const taskData = taskSnap.data();
+        const budgetToLock = finalBudget !== null ? parseFloat(finalBudget) : (taskData.budget || 0);
+
+        if (taskData.budgetType === 'negotiable' && (finalBudget === null || finalBudget === 0)) {
+            return { success: false, error: 'Le prix doit être défini pour les tâches à négocier.' };
+        }
+
+        // 1. Créer le paiement bloqué (escrow)
+        const escrowResult = await createEscrow(taskData.clientId, applicantId, taskId, budgetToLock);
+        if (!escrowResult.success) return escrowResult;
+
+        // 2. Mettre à jour le statut de la candidature
         await updateDoc(doc(db, APPLICATIONS_COLLECTION, applicationId), {
             status: 'accepted',
             updatedAt: serverTimestamp(),
         });
 
-        // Assigner la tâche au candidat
-        await updateDoc(doc(db, TASKS_COLLECTION, taskId), {
+        // 3. Mettre à jour la tâche
+        const updateData = {
             status: 'assigned',
             assignedTo: applicantId,
             updatedAt: serverTimestamp(),
-        });
+            budget: budgetToLock,
+            budgetType: 'fixed',
+            escrowId: escrowResult.escrowId || null
+        };
 
-        // Rejeter les autres candidatures
+        await updateDoc(taskRef, updateData);
+
+        // 4. Rejeter les autres
         const q = query(
             collection(db, APPLICATIONS_COLLECTION),
             where('taskId', '==', taskId),
@@ -303,8 +557,50 @@ export const acceptApplication = async (taskId, applicationId, applicantId) => {
         );
         await Promise.all(rejectPromises);
 
+        // 5. Notifier le prestataire
+        notifyUser(applicantId, 'task', 'Candidature acceptée ! 🎉',
+            `Bonne nouvelle ! Votre candidature pour une tâche a été acceptée.`,
+            { taskId }
+        ).catch(() => { });
+
         return { success: true };
     } catch (error) {
+        console.error('Erreur acceptApplication:', error);
+        return { success: false, error: error.message };
+    }
+};
+
+// ===========================================
+// METTRE À JOUR LES INFOS CLIENT DANS TOUTES SES TÂCHES (Propagation)
+// ===========================================
+export const updateClientInTasks = async (uid, userData) => {
+    try {
+        const q = query(
+            collection(db, TASKS_COLLECTION),
+            where('clientId', '==', uid),
+            where('status', 'in', ['open', 'assigned', 'in_progress'])
+        );
+        const snapshot = await getDocs(q);
+        if (snapshot.empty) return { success: true };
+
+        const batch = writeBatch(db);
+        const name = `${userData.prenom || ''} ${userData.nom || ''}`.trim();
+
+        snapshot.docs.forEach((d) => {
+            const updateData = {};
+            if (name) updateData.clientName = name;
+            if (userData.photoURL !== undefined) updateData.clientPhotoURL = userData.photoURL;
+            if (userData.isVerified !== undefined) updateData.clientVerified = userData.isVerified;
+
+            if (Object.keys(updateData).length > 0) {
+                batch.update(d.ref, updateData);
+            }
+        });
+
+        await batch.commit();
+        return { success: true };
+    } catch (error) {
+        console.error('Erreur propagation profil vers tâches:', error);
         return { success: false, error: error.message };
     }
 };
@@ -320,6 +616,41 @@ export const rejectApplication = async (applicationId) => {
         });
         return { success: true };
     } catch (error) {
+        return { success: false, error: error.message };
+    }
+};
+// ===========================================
+// METTRE À JOUR LES INFOS CANDIDAT DANS TOUTES SES CANDIDATURES (Propagation)
+// ===========================================
+export const updateApplicantInApplications = async (uid, userData) => {
+    try {
+        const q = query(
+            collection(db, APPLICATIONS_COLLECTION),
+            where('applicantId', '==', uid),
+            where('status', '==', 'pending')
+        );
+        const snapshot = await getDocs(q);
+        if (snapshot.empty) return { success: true };
+
+        const batch = writeBatch(db);
+        const name = `${userData.prenom || ''} ${userData.nom || ''}`.trim();
+
+        snapshot.docs.forEach((d) => {
+            const updateData = {};
+            if (name) updateData.applicantName = name;
+            if (userData.photoURL !== undefined) updateData.applicantPhotoURL = userData.photoURL;
+            if (userData.isVerified !== undefined) updateData.applicantVerified = userData.isVerified;
+            if (userData.rating !== undefined) updateData.applicantRating = userData.rating;
+
+            if (Object.keys(updateData).length > 0) {
+                batch.update(d.ref, updateData);
+            }
+        });
+
+        await batch.commit();
+        return { success: true };
+    } catch (error) {
+        console.error('Erreur propagation profil vers candidatures:', error);
         return { success: false, error: error.message };
     }
 };

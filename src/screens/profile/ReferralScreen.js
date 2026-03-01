@@ -8,24 +8,34 @@ import {
     View, Text, StyleSheet, TouchableOpacity,
     Share, Alert, FlatList, ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import colors from '../../constants/colors';
+import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { getReferrals } from '../../services/authService';
+import { getReferrals, ensureReferralCode } from '../../services/authService';
 import i18n from '../../i18n';
 import * as Clipboard from 'expo-clipboard';
 
-const REFERRAL_BONUS = 500; // FCFA par filleul
+const REFERRAL_BONUS = 250; // FCFA par filleul
 
 const ReferralScreen = ({ navigation }) => {
     const { userData, user } = useAuth();
+    const { colors } = useTheme();
+    const insets = useSafeAreaInsets();
     const [referrals, setReferrals] = useState([]);
     const [loading, setLoading] = useState(true);
 
+    const styles = getStyles(colors, insets);
+
     useEffect(() => {
-        loadReferrals();
-    }, []);
+        const init = async () => {
+            if (userData && !userData.referralCode) {
+                await ensureReferralCode(user.uid);
+            }
+            loadReferrals();
+        };
+        init();
+    }, [userData?.referralCode]);
 
     const loadReferrals = async () => {
         setLoading(true);
@@ -39,9 +49,13 @@ const ReferralScreen = ({ navigation }) => {
     };
 
     const handleShare = async () => {
+        if (!userData?.referralCode) {
+            Alert.alert('Code indisponible', 'Votre code de parrainage n\'a pas encore été généré.');
+            return;
+        }
         try {
             await Share.share({
-                message: `Rejoins TerangaJob avec mon code de parrainage : ${userData?.referralCode}\n\nTélécharge l'app et inscris-toi pour gagner ${REFERRAL_BONUS} FCFA de bonus ! 🎁`,
+                message: `Rejoins TerangaJob avec mon code de parrainage : ${userData?.referralCode}\n\nTélécharge l'app et fais vérifier ton compte pour que nous gagnions ${REFERRAL_BONUS} FCFA de bonus ! 🎁`,
             });
         } catch (error) {
             console.log('Erreur partage:', error);
@@ -49,6 +63,10 @@ const ReferralScreen = ({ navigation }) => {
     };
 
     const handleCopyCode = async () => {
+        if (!userData?.referralCode) {
+            Alert.alert('Code indisponible', 'Votre code de parrainage n\'a pas encore été généré.');
+            return;
+        }
         try {
             if (Clipboard && Clipboard.setStringAsync) {
                 await Clipboard.setStringAsync(userData?.referralCode || '');
@@ -75,7 +93,7 @@ const ReferralScreen = ({ navigation }) => {
             <FlatList
                 data={referrals}
                 keyExtractor={(item, index) => item.uid || index.toString()}
-                contentContainerStyle={styles.content}
+                contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 20) + 40 }]}
                 ListHeaderComponent={() => (
                     <>
                         {/* Illustration hero */}
@@ -85,26 +103,22 @@ const ReferralScreen = ({ navigation }) => {
                             </View>
                             <Text style={styles.heroTitle}>Parrainez et gagnez !</Text>
                             <Text style={styles.heroSubtitle}>
-                                Invitez vos amis sur TerangaJob. Vous gagnez {REFERRAL_BONUS} FCFA pour chaque ami inscrit avec votre code.
+                                Invitez vos amis sur TerangaJob. Vous gagnez {REFERRAL_BONUS} FCFA une fois que vous et votre ami êtes vérifiés.
                             </Text>
                         </View>
 
                         {/* Code de parrainage */}
                         <View style={styles.codeCard}>
                             <Text style={styles.codeLabel}>{i18n.t('profile.referralCode')}</Text>
-                            <View style={[styles.codeRow, { opacity: 0.5 }]}>
+                            <TouchableOpacity style={styles.codeRow} onPress={handleCopyCode} activeOpacity={0.7}>
                                 <Text style={styles.codeText}>{userData?.referralCode || '---'}</Text>
                                 <View style={styles.copyBtn}>
-                                    <MaterialCommunityIcons name="content-copy" size={18} color={colors.textLight} />
+                                    <MaterialCommunityIcons name="content-copy" size={18} color={colors.primary} />
                                 </View>
-                            </View>
-                            <View style={styles.warningBox}>
-                                <MaterialCommunityIcons name="alert-circle" size={18} color={colors.warning} />
-                                <Text style={styles.warningText}>Les codes de référence sont temporairement indisponibles.</Text>
-                            </View>
-                            <TouchableOpacity style={[styles.shareBtn, { backgroundColor: colors.textLight }]} disabled={true}>
-                                <MaterialCommunityIcons name="share-variant" size={20} color={colors.white} />
-                                <Text style={styles.shareBtnText}>Partager (Suspendu)</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={styles.shareBtn} onPress={handleShare}>
+                                <MaterialCommunityIcons name="share-variant" size={20} color="#FFFFFF" />
+                                <Text style={styles.shareBtnText}>Partager mon code</Text>
                             </TouchableOpacity>
                         </View>
 
@@ -165,7 +179,7 @@ const ReferralScreen = ({ navigation }) => {
     );
 };
 
-const styles = StyleSheet.create({
+const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     navbar: {
         flexDirection: 'row', alignItems: 'center',
@@ -218,7 +232,7 @@ const styles = StyleSheet.create({
         shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25,
         shadowRadius: 8, elevation: 6,
     },
-    shareBtnText: { fontSize: 15, fontWeight: '700', color: colors.white },
+    shareBtnText: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
 
     // Stats
     statsRow: { flexDirection: 'row', gap: 12, marginBottom: 20 },
@@ -259,12 +273,6 @@ const styles = StyleSheet.create({
     // Empty
     emptyState: { alignItems: 'center', paddingVertical: 32, gap: 12 },
     emptyText: { fontSize: 14, color: colors.textLight, textAlign: 'center', lineHeight: 22 },
-    warningBox: {
-        flexDirection: 'row', alignItems: 'center', gap: 8,
-        backgroundColor: colors.warning + '15', padding: 10,
-        borderRadius: 8, marginBottom: 16, width: '100%',
-    },
-    warningText: { fontSize: 12, color: colors.warning, fontWeight: '600', flex: 1 },
 });
 
 export default ReferralScreen;

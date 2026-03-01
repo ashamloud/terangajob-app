@@ -8,14 +8,15 @@ import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
     Alert, ActivityIndicator, Switch,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import colors from '../../constants/colors';
+
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import CategoryPicker from '../../components/CategoryPicker';
 import { useAuth } from '../../contexts/AuthContext';
 import { createTask } from '../../services/taskService';
+import { getWalletBalance } from '../../services/paymentService';
 import regions from '../../constants/regions';
 
 const BUDGET_TYPES = [
@@ -27,8 +28,9 @@ const BUDGET_TYPES = [
 import { useTheme } from '../../contexts/ThemeContext';
 
 const CreateTaskScreen = ({ navigation }) => {
-    const { user } = useAuth();
+    const { user, userData } = useAuth();
     const { colors } = useTheme(); // On récupère les couleurs du thème actuel
+    const insets = useSafeAreaInsets();
     const [step, setStep] = useState(1); // 1: Infos, 2: Localisation, 3: Budget
     const [loading, setLoading] = useState(false);
 
@@ -41,11 +43,13 @@ const CreateTaskScreen = ({ navigation }) => {
         region: '',
         ville: '',
         isUrgent: false,
+        isMultiUser: false,
+        maxProviders: '2',
     });
     const [errors, setErrors] = useState({});
 
     // On génère les styles dynamiquement
-    const styles = getStyles(colors);
+    const styles = getStyles(colors, insets);
 
     const update = (key, value) => {
         setForm((prev) => ({ ...prev, [key]: value }));
@@ -73,13 +77,51 @@ const CreateTaskScreen = ({ navigation }) => {
             setErrors({ budget: 'Entrez un montant ou choisissez "Négociable"' });
             return;
         }
+
+        const budgetAmount = form.budgetType === 'negotiable' ? 0 : parseFloat(form.budget) || 0;
+
+        // Vérifier le solde wallet si budget > 0
+        if (budgetAmount > 0) {
+            const balResult = await getWalletBalance(user.uid);
+            if (balResult.success && balResult.balance < budgetAmount) {
+                Alert.alert(
+                    'Solde insuffisant 💰',
+                    `Votre solde (${balResult.balance.toLocaleString()} F) est inférieur au budget de la tâche (${budgetAmount.toLocaleString()} F).\n\nRechargez votre portefeuille avant de publier.`,
+                    [
+                        { text: 'Annuler', style: 'cancel' },
+                        { text: 'Recharger', onPress: () => navigation.navigate('Profile', { screen: 'Wallet' }) },
+                    ]
+                );
+                return;
+            }
+        }
+
         setLoading(true);
         const result = await createTask(user.uid, {
             ...form,
-            budget: form.budgetType === 'negotiable' ? 0 : parseFloat(form.budget) || 0,
+            budget: budgetAmount,
+            maxProviders: form.isMultiUser ? Math.max(2, parseInt(form.maxProviders) || 2) : 1,
+            clientName: `${userData?.prenom || ''} ${userData?.nom || ''}`.trim() || 'Utilisateur',
+            clientPhotoURL: userData?.photoURL || '',
         });
         setLoading(false);
         if (result.success) {
+            // Réinitialiser le formulaire
+            setForm({
+                title: '',
+                description: '',
+                category: null,
+                budget: '',
+                budgetType: 'fixed',
+                region: '',
+                ville: '',
+                isUrgent: false,
+                isMultiUser: false,
+                maxProviders: '2',
+            });
+            setStep(1);
+            setErrors({});
+
             Alert.alert(
                 'Tâche publiée ! 🎉',
                 'Votre tâche est maintenant visible par les prestataires.',
@@ -153,6 +195,29 @@ const CreateTaskScreen = ({ navigation }) => {
                                 thumbColor={form.isUrgent ? colors.primary : colors.white}
                             />
                         </View>
+
+                        <View style={styles.urgentRow}>
+                            <View style={{ flex: 1 }}>
+                                <Text style={styles.urgentLabel}>Tâche collective</Text>
+                                <Text style={styles.urgentDesc}>Plusieurs prestataires acceptés</Text>
+                            </View>
+                            <Switch
+                                value={form.isMultiUser}
+                                onValueChange={(v) => update('isMultiUser', v)}
+                                trackColor={{ false: colors.divider, true: colors.primaryLight }}
+                                thumbColor={form.isMultiUser ? colors.primary : colors.white}
+                            />
+                        </View>
+
+                        {form.isMultiUser && (
+                            <Input
+                                label="Nombre de prestataires souhaités"
+                                placeholder="Minimum 2"
+                                value={form.maxProviders}
+                                onChangeText={(v) => update('maxProviders', v)}
+                                keyboardType="numeric"
+                            />
+                        )}
                     </>
                 )}
 
@@ -249,7 +314,7 @@ const CreateTaskScreen = ({ navigation }) => {
     );
 };
 
-const getStyles = (colors) => StyleSheet.create({
+const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -281,7 +346,13 @@ const getStyles = (colors) => StyleSheet.create({
     budgetTypeTextSelected: { color: colors.primary },
     negotiableInfo: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.white, padding: 16, borderRadius: 12 },
     negotiableText: { flex: 1, fontSize: 14, color: colors.textSecondary, lineHeight: 20 },
-    footer: { padding: 16, backgroundColor: colors.white, borderTopWidth: 1, borderTopColor: colors.divider },
+    footer: {
+        padding: 16,
+        paddingBottom: Math.max(insets.bottom, 24) + 24,
+        backgroundColor: colors.white,
+        borderTopWidth: 1,
+        borderTopColor: colors.divider
+    },
 });
 
 export default CreateTaskScreen;

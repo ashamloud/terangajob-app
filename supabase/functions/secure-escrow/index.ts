@@ -1,0 +1,91 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
+import admin from "https://esm.sh/firebase-admin@11.10.1"
+
+const serviceAccount = {
+    projectId: Deno.env.get("FIREBASE_PROJECT_ID"),
+    clientEmail: Deno.env.get("FIREBASE_CLIENT_EMAIL"),
+    privateKey: Deno.env.get("FIREBASE_PRIVATE_KEY")?.replace(/\\n/g, '\n'),
+}
+
+if (!admin.apps.length) {
+    admin.initializeApp({
+        credential: admin.credential.cert(serviceAccount),
+        databaseURL: `https://${serviceAccount.projectId}.firebaseio.com`
+    })
+}
+
+const db = admin.firestore()
+
+serve(async (req) => {
+    try {
+        const { method } = req
+        if (method !== 'POST') return new Response('Method not allowed', { status: 405 })
+
+        // 1. Vérification du Token Firebase pour identifier l'utilisateur
+        const authHeader = req.headers.get("Authorization")
+        if (!authHeader) return new Response('Unauthorized', { status: 401 })
+
+        const token = authHeader.replace("Bearer ", "")
+        const decodedToken = await admin.auth().verifyIdToken(token)
+        const callerUid = decodedToken.uid
+
+        const { action, taskId, clientId, providerId, amount, escrowId } = await req.json()
+
+        // 2. Logique selon l'action demandée
+        switch (action) {
+            case 'create_escrow': {
+                if (callerUid !== clientId) throw new Error('Action non autorisée')
+
+                await db.runTransaction(async (transaction) => {
+                    const clientRef = db.collection('users').doc(clientId)
+                    const clientSnap = await transaction.get(clientRef)
+                    if (!clientSnap.exists) throw new Error('Client introuvable')
+
+                    const balance = clientSnap.data().walletBalance || 0
+                    if (balance < amount) throw new Error('Solde insuffisant')
+
+                    const escrowRef = db.collection('escrow').doc()
+                    transaction.set(escrowRef, {
+                        taskId, clientId, providerId, amount,
+                        status: 'held',
+                        createdAt: admin.firestore.FieldValue.serverTimestamp()
+                    })
+
+                    transaction.update(clientRef, { walletBalance: admin.firestore.FieldValue.increment(-amount) })
+                })
+                return new Response(JSON.stringify({ success: true }), { status: 200 })
+            }
+
+            case 'release_escrow': {
+                // Seul le client peut libérer les fonds
+                const escrowRef = db.collection('escrow').doc(escrowId)
+                const escrowSnap = await escrowRef.get()
+                if (!escrowSnap.exists) throw new Error('Escrow introuvable')
+                if (escrowSnap.data().clientId !== callerUid) throw new Error('Seul le client peut libérer les fonds')
+
+                await db.runTransaction(async (transaction) => {
+                    const data = (await transaction.get(escrowRef)).data()
+                    if (data.status !== 'held') throw new Error('Fonds déjà libérés ou remboursés')
+
+                    // Calcul commission (5% plafonné à 10 000)
+                    let commission = data.amount * 0.05
+                    if (commission > 10000) commission = 10000
+                    const netAmount = data.amount - commission
+
+                    transaction.update(db.collection('users').doc(data.providerId), {
+                        walletBalance: admin.firestore.FieldValue.increment(netAmount)
+                    })
+                    transaction.update(escrowRef, { status: 'released', releasedAt: admin.firestore.FieldValue.serverTimestamp() })
+                })
+                return new Response(JSON.stringify({ success: true }), { status: 200 })
+            }
+
+            default:
+                return new Response('Action unsupported', { status: 400 })
+        }
+
+    } catch (error) {
+        console.error('[Secure Escrow] Erreur:', error.message)
+        return new Response(JSON.stringify({ error: error.message }), { status: 500 })
+    }
+})

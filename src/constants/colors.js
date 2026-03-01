@@ -1,84 +1,90 @@
 // ===========================================
 // Palette de couleurs TerangaJob
-// Inspirée du drapeau sénégalais (vert, jaune, rouge)
-// avec des tons modernes et professionnels
+// Mode clair + Mode sombre optimisé
 // ===========================================
 
-// Thème clair (valeurs par défaut)
+// Thème clair
 export const lightColors = {
     primary: '#0066FF',
     primarySurface: '#E6F0FF',
     accent: '#FF4D4D',
-    success: '#00C853',
-    info: '#00B0FF',
-    warning: '#FFAB00',
-    error: '#FF3D00',
+    success: '#10B981',
+    info: '#3B82F6',
+    warning: '#F59E0B',
+    secondary: '#FFD600',
+    error: '#EF4444',
     verified: '#0066FF',
-    online: '#00C853',
-    urgent: '#FF3D00',
-    urgentBackground: '#FFF0F0',
+    online: '#10B981',
+    urgent: '#EF4444',
+    urgentBackground: '#FEF2F2',
+    primaryLight: '#DBEAFE',
+    offline: '#9CA3AF',
+    overlay: 'rgba(0,0,0,0.5)',
 
-    // Fonds (Dominante BLANCHE)
+    // Fonds
     white: '#FFFFFF',
-    background: '#FFFFFF',
+    background: '#F8FAFC',
     card: '#FFFFFF',
-    surface: '#F8F9FA',
-    unreadBackground: '#F0F7FF', // Très légèrement bleuté pour distinguer
+    surface: '#F1F5F9',
+    unreadBackground: '#EFF6FF',
 
-    // Textes (Dominante NOIRE)
+    // Textes
     black: '#000000',
-    textPrimary: '#000000',
-    textSecondary: '#444444',
-    textLight: '#777777',
+    textPrimary: '#0F172A',
+    textSecondary: '#475569',
+    textLight: '#94A3B8',
     textOnPrimary: '#FFFFFF',
+    textOnAccent: '#FFFFFF',
+    textOnSecondary: '#000000',
+    textOnSurface: '#0F172A',
 
-    // Éléments UI
-    border: '#EEEEEE',
-    divider: '#F0F0F0',
-    placeholder: '#BBBBBB',
+    // UI
+    border: '#CBD5E1',
+    divider: '#E2E8F0',
+    placeholder: '#94A3B8',
 };
 
+// Thème sombre — optimisé pour lisibilité et esthétique
 export const darkColors = {
-    primary: '#33ADFF',
-    primarySurface: '#002B4D',
-    accent: '#FF6666',
-    success: '#2E7D32',
-    info: '#0288D1',
-    warning: '#F57C00',
-    error: '#D32F2F',
-    verified: '#33ADFF',
-    online: '#4CAF50',
-    urgent: '#FF5252',
-    urgentBackground: '#2D0000',
-    
-    // Fonds (Dominante NOIRE)
-    white: '#121212', // Pour les surfaces qui étaient blanches
-    background: '#000000', // NOIR PUR
-    card: '#121212', // Gris très foncé pour les cartes
-    surface: '#1A1A1A',
-    unreadBackground: '#1A1A1A', // Très sombre pour les non-lus
-    
-    // Textes (Dominante BLANCHE)
+    primary: '#60A5FA',
+    primarySurface: '#172554',
+    accent: '#F87171',
+    success: '#34D399',
+    info: '#60A5FA',
+    warning: '#FBBF24',
+    secondary: '#FCD34D',
+    error: '#F87171',
+    verified: '#60A5FA',
+    online: '#34D399',
+    urgent: '#F87171',
+    urgentBackground: '#450A0A',
+    primaryLight: '#1E3A5F',
+    offline: '#6B7280',
+    overlay: 'rgba(0,0,0,0.75)',
+
+    // Fonds — noir profond avec nuances
+    white: '#1E1E2E',
+    background: '#0F0F1A',
+    card: '#1E1E2E',
+    surface: '#252538',
+    unreadBackground: '#1A1A3A',
+
+    // Textes — contraste élevé
     black: '#000000',
-    textPrimary: '#FFFFFF', // BLANC PUR
-    textSecondary: '#CCCCCC',
-    textLight: '#999999',
+    textPrimary: '#F1F5F9',
+    textSecondary: '#CBD5E1',
+    textLight: '#94A3B8',
     textOnPrimary: '#FFFFFF',
-    
-    // Éléments UI
-    border: '#333333',
-    divider: '#222222',
-    placeholder: '#555555',
+    textOnAccent: '#FFFFFF',
+    textOnSecondary: '#F1F5F9',
+    textOnSurface: '#F1F5F9',
+
+    // UI — bordures visibles
+    border: '#334155',
+    divider: '#2D2D42',
+    placeholder: '#64748B',
 };
 
-// Objet mutable partagé
+// Export par défaut (light par défaut)
 const colors = { ...lightColors };
-
-export const applyTheme = (isDark) => {
-    const source = isDark ? darkColors : lightColors;
-    Object.keys(source).forEach((key) => {
-        colors[key] = source[key];
-    });
-};
-
 export default colors;

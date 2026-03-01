@@ -1,21 +1,76 @@
-// ===========================================
-// pushService.js — TerangaJob
-// Notifications push avec Expo
-//
-// ⚠️ IMPORTANT: expo-notifications ne fonctionne
-// PAS dans Expo Go depuis SDK 53.
-// Ce fichier est un stub qui ne fait rien dans Expo Go.
-// Pour activer les push: utiliser un dev build
-// (npx expo run:android) et décommenter le code.
-// ===========================================
+import * as Notifications from 'expo-notifications';
+import * as Device from 'expo-device';
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+import { doc, updateDoc } from 'firebase/firestore';
+import { db } from '../../firebaseConfig';
+
+// Configurer le comportement des notifications quand l'application est ouverte
+Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+        shouldShowAlert: true,
+        shouldPlaySound: true,
+        shouldSetBadge: false,
+    }),
+});
 
 // ===========================================
 // ENREGISTRER POUR LES NOTIFICATIONS PUSH
-// Stub : ne fait rien dans Expo Go
 // ===========================================
 export const registerForPushNotifications = async (uid) => {
-    console.log('[Push] Non disponible dans Expo Go — utiliser un dev build');
-    return { success: false, error: 'Push notifications require a development build' };
+    try {
+        if (!Device.isDevice) {
+            console.log('[Push] Doit être un appareil physique pour les notifications');
+            return { success: false, error: 'Must use physical device for push notifications' };
+        }
+
+        const { status: existingStatus } = await Notifications.getPermissionsAsync();
+        let finalStatus = existingStatus;
+
+        if (existingStatus !== 'granted') {
+            const { status } = await Notifications.requestPermissionsAsync();
+            finalStatus = status;
+        }
+
+        if (finalStatus !== 'granted') {
+            console.log('[Push] Permission non accordée');
+            return { success: false, error: 'Failed to get push token for push notification!' };
+        }
+
+        // Récupérer le token Expo
+        const projectId = Constants?.expoConfig?.extra?.eas?.projectId || Constants?.easConfig?.projectId;
+        if (!projectId) {
+            console.error('[Push] Project ID non trouvé dans app.json');
+        }
+
+        const token = (await Notifications.getExpoPushTokenAsync({
+            projectId: projectId,
+        })).data;
+
+        console.log('[Push] Token généré:', token);
+
+        // Sauvegarder dans Firestore
+        if (uid) {
+            await updateDoc(doc(db, 'users', uid), {
+                pushToken: token,
+            });
+        }
+
+        // Configuration Android
+        if (Platform.OS === 'android') {
+            Notifications.setNotificationChannelAsync('default', {
+                name: 'default',
+                importance: Notifications.AndroidImportance.MAX,
+                vibrationPattern: [0, 250, 250, 250],
+                lightColor: '#FF231F7C',
+            });
+        }
+
+        return { success: true, token };
+    } catch (error) {
+        console.error('[Push] Erreur registration:', error);
+        return { success: false, error: error.message };
+    }
 };
 
 // ===========================================
@@ -48,12 +103,12 @@ export const sendPushNotification = async (expoPushToken, title, body, data = {}
 };
 
 // ===========================================
-// LISTENERS (stubs pour Expo Go)
+// LISTENERS
 // ===========================================
 export const addNotificationReceivedListener = (callback) => {
-    return { remove: () => { } };
+    return Notifications.addNotificationReceivedListener(callback);
 };
 
 export const addNotificationResponseListener = (callback) => {
-    return { remove: () => { } };
+    return Notifications.addNotificationResponseListener(callback);
 };

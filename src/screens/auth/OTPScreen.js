@@ -15,9 +15,10 @@ import {
     Platform,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useTheme } from '../../contexts/ThemeContext';
 import Button from '../../components/ui/Button';
-import colors from '../../constants/colors';
 import i18n from '../../i18n';
 
 const OTP_LENGTH = 6;
@@ -25,6 +26,8 @@ const RESEND_TIMER = 60; // secondes
 
 const OTPScreen = ({ navigation, route }) => {
     const { phoneNumber, isLogin } = route.params || {};
+    const { colors } = useTheme();
+    const insets = useSafeAreaInsets();
 
     const [otp, setOtp] = useState(Array(OTP_LENGTH).fill(''));
     const [loading, setLoading] = useState(false);
@@ -32,6 +35,7 @@ const OTPScreen = ({ navigation, route }) => {
     const [canResend, setCanResend] = useState(false);
 
     const inputRefs = useRef([]);
+    const styles = getStyles(colors, insets);
 
     // Timer pour le renvoi du code
     useEffect(() => {
@@ -137,7 +141,7 @@ const OTPScreen = ({ navigation, route }) => {
                     onPress={() => navigation.goBack()}
                     style={styles.backButton}
                 >
-                    <MaterialCommunityIcons name="arrow-left" size={24} color={colors.white} />
+                    <MaterialCommunityIcons name="arrow-left" size={24} color="#FFFFFF" />
                 </TouchableOpacity>
             </View>
 
@@ -204,13 +208,13 @@ const OTPScreen = ({ navigation, route }) => {
     );
 };
 
-const styles = StyleSheet.create({
+const getStyles = (colors, insets = { top: 0, bottom: 0 }) => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: colors.primary,
     },
     header: {
-        paddingTop: 50,
+        paddingTop: Math.max(insets.top, 20) + 10,
         paddingHorizontal: 20,
         paddingBottom: 20,
     },
@@ -275,7 +279,7 @@ const styles = StyleSheet.create({
         fontSize: 22,
         fontWeight: '700',
         color: colors.textPrimary,
-        backgroundColor: colors.background,
+        backgroundColor: colors.surface,
     },
     otpInputFilled: {
         borderColor: colors.primary,

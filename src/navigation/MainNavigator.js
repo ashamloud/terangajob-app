@@ -8,6 +8,7 @@ import { StyleSheet, View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createStackNavigator } from '@react-navigation/stack';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Screens
 import HomeScreen from '../screens/home/HomeScreen';
@@ -19,6 +20,8 @@ import ProfileScreen from '../screens/profile/ProfileScreen';
 import EditProfileScreen from '../screens/profile/EditProfileScreen';
 import VerificationScreen from '../screens/profile/VerificationScreen';
 import WalletScreen from '../screens/profile/WalletScreen';
+import DepositScreen from '../screens/profile/DepositScreen';
+import WithdrawScreen from '../screens/profile/WithdrawScreen';
 import NotificationsScreen from '../screens/notifications/NotificationsScreen';
 import TaskListScreen from '../screens/tasks/TaskListScreen';
 import TaskDetailScreen from '../screens/tasks/TaskDetailScreen';
@@ -26,6 +29,7 @@ import MyTasksScreen from '../screens/tasks/MyTasksScreen';
 import ReportScreen from '../screens/report/ReportScreen';
 import ReferralScreen from '../screens/profile/ReferralScreen';
 import PublicProfileScreen from '../screens/profile/PublicProfileScreen';
+import InfoScreen from '../screens/profile/InfoScreen';
 
 import colors from '../constants/colors';
 import i18n from '../i18n';
@@ -66,10 +70,12 @@ const ProfileStack = () => (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="ProfileMain" component={ProfileScreen} />
         <Stack.Screen name="EditProfile" component={EditProfileScreen} />
-        <Stack.Screen name="MyTasks" component={MyTasksScreen} />
         <Stack.Screen name="Verification" component={VerificationScreen} />
         <Stack.Screen name="Wallet" component={WalletScreen} />
+        <Stack.Screen name="Deposit" component={DepositScreen} />
+        <Stack.Screen name="Withdraw" component={WithdrawScreen} />
         <Stack.Screen name="Referral" component={ReferralScreen} />
+        <Stack.Screen name="Info" component={InfoScreen} />
     </Stack.Navigator>
 );
 
@@ -84,7 +90,8 @@ import { useTheme } from '../contexts/ThemeContext';
 // ===========================================
 const MainTabs = () => {
     const { colors } = useTheme();
-    const styles = getStyles(colors);
+    const insets = useSafeAreaInsets();
+    const styles = getStyles(colors, insets);
 
     return (
         <Tab.Navigator
@@ -173,13 +180,13 @@ const MainNavigator = () => (
     </Stack.Navigator>
 );
 
-const getStyles = (colors) => StyleSheet.create({
+const getStyles = (colors, insets) => StyleSheet.create({
     tabBar: {
-        backgroundColor: colors.white, // Sera sombre en mode sombre
+        backgroundColor: colors.white,
         borderTopWidth: 1,
         borderTopColor: colors.divider,
-        height: 65,
-        paddingBottom: 8,
+        height: 70 + (insets.bottom > 0 ? insets.bottom : 10),
+        paddingBottom: Math.max(insets.bottom, 12),
         paddingTop: 8,
         shadowColor: colors.black,
         shadowOffset: { width: 0, height: -2 },

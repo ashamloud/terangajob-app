@@ -110,3 +110,65 @@ exports.sendPushOnTaskUpdate = onDocumentCreated(
         }
     }
 );
+
+// ===========================================
+// PUSH NOTIFICATION POUR TOUS SUR NOUVELLE TÂCHE
+// ===========================================
+exports.notifyAllOnNewTask = onDocumentCreated(
+    'tasks/{taskId}',
+    async (event) => {
+        const snap = event.data;
+        if (!snap) return;
+
+        const task = snap.data();
+        const { taskId } = event.params;
+
+        try {
+            // Récupérer tous les utilisateurs avec un push token
+            // Note: Si vous avez beaucoup d'utilisateurs, il faudra paginer
+            const usersSnapshot = await db.collection('users')
+                .where('pushToken', '!=', '')
+                .get();
+
+            if (usersSnapshot.empty) return;
+
+            const pushMessages = [];
+            usersSnapshot.forEach((doc) => {
+                const userData = doc.data();
+                // Ne pas notifier l'auteur de la tâche
+                if (doc.id !== task.clientId && userData.pushToken) {
+                    pushMessages.push({
+                        to: userData.pushToken,
+                        sound: 'default',
+                        title: '🚀 Nouvelle tâche disponible !',
+                        body: `${task.title} - ${task.budget.toLocaleString()} FCFA (${task.region})`,
+                        data: { taskId, type: 'new_task' },
+                    });
+                }
+            });
+
+            if (pushMessages.length === 0) return;
+
+            // Envoyer par lots de 100 (limite de l'API Expo)
+            const chunks = [];
+            while (pushMessages.length > 0) {
+                chunks.push(pushMessages.splice(0, 100));
+            }
+
+            for (const chunk of chunks) {
+                await fetch('https://exp.host/--/api/v2/push/send', {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(chunk),
+                });
+            }
+
+            console.log(`Notification envoyée à ${pushMessages.length} utilisateurs pour la tâche ${taskId}`);
+        } catch (error) {
+            console.error('Erreur notifyAllOnNewTask:', error);
+        }
+    }
+);

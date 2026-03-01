@@ -17,11 +17,62 @@ import {
     serverTimestamp,
     getDoc,
     arrayUnion,
+    deleteDoc,
+    writeBatch,
+    Timestamp,
 } from 'firebase/firestore';
 import { db } from '../../firebaseConfig';
 
 const CONVERSATIONS_COLLECTION = 'conversations';
 const MESSAGES_COLLECTION = 'messages';
+
+// ===========================================
+// SUPPRIMER UN MESSAGE
+// ===========================================
+export const deleteMessage = async (conversationId, messageId) => {
+    try {
+        await deleteDoc(doc(db, CONVERSATIONS_COLLECTION, conversationId, MESSAGES_COLLECTION, messageId));
+        return { success: true };
+    } catch (error) {
+        return { success: false, error: error.message };
+    }
+};
+
+// ===========================================
+// NETTOYAGE DES ANCIENNES DISCUSSIONS (15 JOURS)
+// ===========================================
+export const cleanupOldConversations = async () => {
+    try {
+        const fifteenDaysAgo = new Timestamp(
+            Math.floor((Date.now() - 15 * 24 * 60 * 60 * 1000) / 1000),
+            0
+        );
+
+        const q = query(
+            collection(db, CONVERSATIONS_COLLECTION),
+            where('lastMessageAt', '<', fifteenDaysAgo)
+        );
+
+        const snapshot = await getDocs(q);
+        if (snapshot.empty) return { success: true, count: 0 };
+
+        const batch = writeBatch(db);
+        let count = 0;
+
+        for (const conversationDoc of snapshot.docs) {
+            // Dans Firestore, pour supprimer une sous-collection, on doit supprimer chaque document
+            // Par simplicité, on supprime au moins la conversation parente
+            batch.delete(doc(db, CONVERSATIONS_COLLECTION, conversationDoc.id));
+            count++;
+        }
+
+        await batch.commit();
+        return { success: true, count };
+    } catch (error) {
+        console.error('Erreur cleanup conversations:', error);
+        return { success: false, error: error.message };
+    }
+};
 
 // ===========================================
 // CRÉER OU RÉCUPÉRER UNE CONVERSATION

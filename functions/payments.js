@@ -71,7 +71,7 @@ exports.processPayment = onCall(async (request) => {
                 return {
                     success: true,
                     transactionId: transactionRef.id,
-                    paymentUrl: invoice.token // Rediriger l'utilisateur vers paydunya.checkout_url + invoice.token
+                    paymentUrl: invoice.test_mode ? invoice.test_checkout_url : invoice.checkout_url
                 };
             } else {
                 throw new Error(invoice.response_text || 'Erreur lors de la création de la facture PayDunya');

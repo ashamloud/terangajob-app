@@ -4,12 +4,14 @@
 // ===========================================
 
 import React, { createContext, useState, useEffect, useContext } from 'react';
+import { AppState } from 'react-native';
 import { onAuthStateChanged } from 'firebase/auth';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { doc, onSnapshot, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../../firebaseConfig';
 import {
     registerWithEmail,
     loginWithEmail,
+    loginWithGoogle as loginWithGoogleService,
     logout as logoutService,
     resetPassword as resetPasswordService,
     getUserProfile,
@@ -28,14 +30,32 @@ export const AuthProvider = ({ children }) => {
     const [loading, setLoading] = useState(true);
     const [authError, setAuthError] = useState(null);
 
+    // Helper: update online status
+    const setOnlineStatus = async (uid, isOnline) => {
+        try {
+            await updateDoc(doc(db, 'users', uid), {
+                isOnline,
+                lastSeen: serverTimestamp(),
+            });
+        } catch (e) {
+            console.log('Erreur mise à jour statut en ligne:', e);
+        }
+    };
+
     // Écouter les changements d'état d'authentification
     useEffect(() => {
+        let unsubscribeUser = null;
+
         const unsubscribeAuth = onAuthStateChanged(auth, async (firebaseUser) => {
             if (firebaseUser) {
                 setUser(firebaseUser);
+
+                // Marquer en ligne
+                setOnlineStatus(firebaseUser.uid, true);
+
                 // Écouter les changements du profil en temps réel
                 const userRef = doc(db, 'users', firebaseUser.uid);
-                const unsubscribeUser = onSnapshot(
+                unsubscribeUser = onSnapshot(
                     userRef,
                     (docSnap) => {
                         if (docSnap.exists()) {
@@ -48,7 +68,6 @@ export const AuthProvider = ({ children }) => {
                         setLoading(false);
                     }
                 );
-                return () => unsubscribeUser();
             } else {
                 setUser(null);
                 setUserData(null);
@@ -59,8 +78,26 @@ export const AuthProvider = ({ children }) => {
         // Charger la langue sauvegardée
         loadSavedLanguage();
 
-        return () => unsubscribeAuth();
+        return () => {
+            unsubscribeAuth();
+            if (unsubscribeUser) unsubscribeUser();
+        };
     }, []);
+
+    // AppState: foreground/background online status
+    useEffect(() => {
+        const subscription = AppState.addEventListener('change', (nextAppState) => {
+            if (user?.uid) {
+                if (nextAppState === 'active') {
+                    setOnlineStatus(user.uid, true);
+                } else if (nextAppState === 'background' || nextAppState === 'inactive') {
+                    setOnlineStatus(user.uid, false);
+                }
+            }
+        });
+
+        return () => subscription.remove();
+    }, [user?.uid]);
 
     // Inscription par email
     const register = async (email, password, profileData) => {
@@ -92,8 +129,26 @@ export const AuthProvider = ({ children }) => {
         return result;
     };
 
+    // Connexion Google
+    const googleLogin = async (idToken, accessToken) => {
+        setAuthError(null);
+        setLoading(true);
+        const result = await loginWithGoogleService(idToken, accessToken);
+        if (!result.success) {
+            setAuthError(result.error);
+        } else {
+            registerForPushNotifications(result.user?.uid).catch(() => { });
+        }
+        setLoading(false);
+        return result;
+    };
+
     // Déconnexion
     const logout = async () => {
+        // Marquer hors ligne avant déconnexion
+        if (user?.uid) {
+            await setOnlineStatus(user.uid, false);
+        }
         setLoading(true);
         const result = await logoutService();
         setLoading(false);
@@ -126,6 +181,7 @@ export const AuthProvider = ({ children }) => {
         authError,
         register,
         login,
+        googleLogin,
         logout,
         resetPassword,
         updateProfile,

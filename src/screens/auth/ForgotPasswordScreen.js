@@ -14,21 +14,26 @@ import {
     Alert,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
+import { useTheme } from '../../contexts/ThemeContext';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
-import colors from '../../constants/colors';
 import i18n from '../../i18n';
 import { isValidEmail } from '../../utils/validators';
 
 const ForgotPasswordScreen = ({ navigation }) => {
     const { resetPassword } = useAuth();
+    const { colors, isDark } = useTheme();
+    const insets = useSafeAreaInsets();
 
     const [email, setEmail] = useState('');
     const [loading, setLoading] = useState(false);
     const [sent, setSent] = useState(false);
     const [error, setError] = useState('');
+
+    const styles = getStyles(colors, insets);
 
     const handleReset = async () => {
         setError('');
@@ -66,7 +71,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
                     onPress={() => navigation.goBack()}
                     style={styles.backButton}
                 >
-                    <MaterialCommunityIcons name="arrow-left" size={24} color={colors.white} />
+                    <MaterialCommunityIcons name="arrow-left" size={24} color="#FFFFFF" />
                 </TouchableOpacity>
                 <Text style={styles.headerTitle}>{i18n.t('auth.resetPassword')}</Text>
             </View>
@@ -131,13 +136,13 @@ const ForgotPasswordScreen = ({ navigation }) => {
     );
 };
 
-const styles = StyleSheet.create({
+const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: colors.primary,
     },
     header: {
-        paddingTop: 50,
+        paddingTop: Math.max(insets.top, 20) + 10,
         paddingBottom: 20,
         paddingHorizontal: 20,
     },
@@ -153,7 +158,7 @@ const styles = StyleSheet.create({
     headerTitle: {
         fontSize: 24,
         fontWeight: '800',
-        color: colors.white,
+        color: '#FFFFFF',
     },
     card: {
         flex: 1,

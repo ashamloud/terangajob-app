@@ -35,6 +35,9 @@ export const isValidPassword = (password) => {
     return password && password.length >= 6;
 };
 
+// Alias pour éviter les erreurs de casse inattendues
+export const isvalidpassword = isValidPassword;
+
 // Vérifier que les mots de passe correspondent
 export const passwordsMatch = (password, confirmPassword) => {
     return password === confirmPassword;
