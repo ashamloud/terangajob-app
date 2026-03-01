@@ -37,6 +37,7 @@ serve(async (req) => {
 
         if (status === 'completed' || status === 'verified') {
             const userRef = db.collection('users').doc(uid)
+            const transactionId = custom_data?.transaction_id
 
             // Transaction atomique sur Firestore
             await db.runTransaction(async (transaction) => {
@@ -48,17 +49,26 @@ serve(async (req) => {
                     walletBalance: admin.firestore.FieldValue.increment(Number(amount))
                 })
 
-                // 3. Créer l'enregistrement de transaction
-                const txRef = db.collection('transactions').doc()
-                transaction.set(txRef, {
-                    uid,
-                    amount: Number(amount),
-                    type: 'recharge',
-                    method: 'paydunya',
-                    status: 'completed',
-                    description: `Recharge PayDunya confirmée (Token: ${token})`,
-                    createdAt: admin.firestore.FieldValue.serverTimestamp(),
-                })
+                // 3. Enregistrer ou mettre à jour la transaction
+                if (transactionId) {
+                    const existingTxRef = db.collection('transactions').doc(transactionId)
+                    transaction.update(existingTxRef, {
+                        status: 'completed',
+                        paydunyaToken: token,
+                        completedAt: admin.firestore.FieldValue.serverTimestamp()
+                    })
+                } else {
+                    const newTxRef = db.collection('transactions').doc()
+                    transaction.set(newTxRef, {
+                        uid,
+                        amount: Number(amount),
+                        type: 'recharge',
+                        method: 'paydunya',
+                        status: 'completed',
+                        description: `Recharge PayDunya confirmée (Token: ${token})`,
+                        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+                    })
+                }
             })
 
             console.log(`[PayDunya Webhook] Succès : +${amount} FCFA pour ${uid}`)

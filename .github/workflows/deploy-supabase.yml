@@ -26,5 +26,6 @@ jobs:
         run: |
           supabase functions deploy paydunya-webhook --project-ref hazwqgnhrshbewqzwkhy
           supabase functions deploy secure-escrow --project-ref hazwqgnhrshbewqzwkhy
+          supabase functions deploy process-payment --project-ref hazwqgnhrshbewqzwkhy
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}

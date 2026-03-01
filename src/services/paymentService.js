@@ -49,23 +49,32 @@ export const getWalletBalance = async (uid) => {
 export const rechargeWallet = async (uid, amount, method, receiptUrl) => {
     try {
         if (method === 'paydunya' || method === 'orange_money' || method === 'wave') {
-            const processPayment = httpsCallable(functions, 'processPayment');
-            const result = await processPayment({
-                userId: uid,
-                amount,
-                provider: method,
-                description: `Recharge portefeuille via ${method}`
+            const idToken = await auth.currentUser?.getIdToken();
+            if (!idToken) throw new Error('Authentification requise');
+
+            const response = await fetch(`${SECURE_FUNCTIONS_URL}/process-payment`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'apikey': supabaseConfig.anonKey,
+                    'Authorization': `Bearer ${idToken}`
+                },
+                body: JSON.stringify({
+                    uid,
+                    amount,
+                    provider: method,
+                    description: `Recharge portefeuille via ${method}`
+                })
             });
 
-            if (result.data.success) {
-                return {
-                    success: true,
-                    transactionId: result.data.transactionId,
-                    paymentUrl: result.data.paymentUrl
-                };
-            } else {
-                return { success: false, error: 'Erreur d\'initialisation du paiement' };
-            }
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || 'Erreur d\'initialisation du paiement');
+
+            return {
+                success: true,
+                transactionId: result.transactionId,
+                paymentUrl: result.paymentUrl
+            };
         }
 
         if (method === 'manual') {
