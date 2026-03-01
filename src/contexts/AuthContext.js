@@ -14,7 +14,7 @@ import {
     loginWithGoogle as loginWithGoogleService,
     logout as logoutService,
     resetPassword as resetPasswordService,
-    getUserProfile,
+    getUserProfilePublic,
     updateUserProfile as updateProfileService,
 } from '../services/authService';
 import { loadSavedLanguage } from '../i18n';

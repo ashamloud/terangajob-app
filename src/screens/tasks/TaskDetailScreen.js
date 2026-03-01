@@ -12,7 +12,7 @@ import {
     acceptApplication, rejectApplication, markTaskAsDone,
 } from '../../services/taskService';
 import { getOrCreateConversation } from '../../services/messageService';
-import { getUserProfile } from '../../services/authService';
+import { getUserProfilePublic } from '../../services/authService';
 import { notifyUser } from '../../services/notificationService';
 import categories from '../../constants/categories';
 import ReviewModal from '../../components/ReviewModal';
@@ -23,6 +23,7 @@ import TaskInfo from '../../components/tasks/TaskInfo';
 import TaskAuthor from '../../components/tasks/TaskAuthor';
 import TaskApplications from '../../components/tasks/TaskApplications';
 import TaskApplyModal from '../../components/tasks/TaskApplyModal';
+import TaskNegotiateModal from '../../components/tasks/TaskNegotiateModal';
 import TaskFooter from '../../components/tasks/TaskFooter';
 
 import { useTheme } from '../../contexts/ThemeContext';
@@ -44,6 +45,9 @@ const TaskDetailScreen = ({ route, navigation }) => {
     // Candidatures
     const [applications, setApplications] = useState([]);
     const [loadingApps, setLoadingApps] = useState(false);
+    const [negotiateModalVisible, setNegotiateModalVisible] = useState(false);
+    const [selectedApplication, setSelectedApplication] = useState(null);
+    const [accepting, setAccepting] = useState(false);
 
     const styles = getStyles(colors, insets);
 
@@ -72,7 +76,7 @@ const TaskDetailScreen = ({ route, navigation }) => {
     };
 
     const loadClient = async (uid) => {
-        const result = await getUserProfile(uid);
+        const result = await getUserProfilePublic(uid);
         if (result.success) setClient(result.user);
     };
 
@@ -123,7 +127,11 @@ const TaskDetailScreen = ({ route, navigation }) => {
                 return;
             }
 
+            setAccepting(true);
             const result = await acceptApplication(task.id, application.id, application.applicantId, finalPrice);
+            setAccepting(false);
+            setNegotiateModalVisible(false);
+
             if (result.success) {
                 const freshResult = await getTaskById(task.id);
                 if (freshResult.success) setTask(freshResult.task);
@@ -141,24 +149,8 @@ const TaskDetailScreen = ({ route, navigation }) => {
         };
 
         if (isNegotiable) {
-            Alert.prompt(
-                'Prix convenu',
-                `Veuillez entrer le montant final convenu avec ${candidateName} (en FCFA) :`,
-                [
-                    { text: 'Annuler', style: 'cancel' },
-                    {
-                        text: 'Confirmer',
-                        onPress: (price) => {
-                            if (!price || isNaN(price)) {
-                                Alert.alert('Erreur', 'Veuillez entrer un montant valide.');
-                                return;
-                            }
-                            performAccept(price);
-                        }
-                    }
-                ],
-                'plain-text', '', 'numeric'
-            );
+            setSelectedApplication(application);
+            setNegotiateModalVisible(true);
             return;
         }
 
@@ -361,6 +353,43 @@ const TaskDetailScreen = ({ route, navigation }) => {
                 targetName={user?.uid === task?.clientId
                     ? (applications.find(a => a.applicantId === task?.assignedTo)?.applicantName || 'le prestataire')
                     : (client?.prenom || 'le client')}
+            />
+
+            <TaskNegotiateModal
+                visible={negotiateModalVisible}
+                onClose={() => setNegotiateModalVisible(false)}
+                onConfirm={(price) => {
+                    if (selectedApplication) {
+                        const candidateName = selectedApplication.applicantName || 'ce candidat';
+                        const isNegotiable = task.budgetType === 'negotiable';
+
+                        const performAccept = async (finalPrice = null) => {
+                            setAccepting(true);
+                            const result = await acceptApplication(task.id, selectedApplication.id, selectedApplication.applicantId, finalPrice);
+                            setAccepting(false);
+                            setNegotiateModalVisible(false);
+
+                            if (result.success) {
+                                const freshResult = await getTaskById(task.id);
+                                if (freshResult.success) setTask(freshResult.task);
+                                loadApplications();
+                                notifyUser(selectedApplication.applicantId, 'task', 'Candidature acceptée ! 🎉',
+                                    `Votre candidature pour "${task.title}" a été acceptée.`,
+                                    { taskId: task.id }
+                                );
+                                Alert.alert('Candidat accepté !',
+                                    task.isMultiUser ? 'Le prestataire a été ajouté à la tâche.' : 'La tâche a été assignée.'
+                                );
+                            } else {
+                                Alert.alert('Erreur', result.error);
+                            }
+                        };
+                        performAccept(price);
+                    }
+                }}
+                candidateName={selectedApplication?.applicantName || 'le candidat'}
+                isLoading={accepting}
+                insets={insets}
             />
         </SafeAreaView>
     );

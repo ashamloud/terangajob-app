@@ -12,7 +12,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { useConversations } from '../../hooks/useMessages';
 import { useAuth } from '../../contexts/AuthContext';
-import { getUserProfile } from '../../services/authService';
+import { getUserProfilePublic } from '../../services/authService';
 import Avatar from '../../components/ui/Avatar';
 
 import { useTheme } from '../../contexts/ThemeContext';
@@ -48,7 +48,7 @@ const ConversationsScreen = ({ navigation }) => {
             await Promise.all(
                 uniqueIds.map(async (uid) => {
                     try {
-                        const result = await getUserProfile(uid);
+                        const result = await getUserProfilePublic(uid);
                         if (result.success) {
                             profiles[uid] = result.user;
                         }

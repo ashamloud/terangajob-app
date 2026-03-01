@@ -34,6 +34,10 @@ const WalletScreen = ({ navigation }) => {
     );
 
     const loadWallet = async () => {
+        if (!user?.uid) {
+            setLoading(false);
+            return;
+        }
         setLoading(true);
         const [balResult, txResult] = await Promise.all([
             getWalletBalance(user.uid),

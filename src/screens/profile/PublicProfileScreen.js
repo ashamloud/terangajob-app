@@ -23,7 +23,7 @@ import Rating from '../../components/ui/Rating';
 import TaskCard from '../../components/TaskCard';
 import i18n from '../../i18n';
 import { useAuth } from '../../contexts/AuthContext';
-import { getUserProfile, toggleLikeProfile, checkIfLiked } from '../../services/authService';
+import { getUserProfilePublic, toggleLikeProfile, checkIfLiked } from '../../services/authService';
 import { getReviewsForUser } from '../../services/reviewService';
 import { getMyTasks } from '../../services/taskService';
 import { getOrCreateConversation } from '../../services/messageService';
@@ -62,7 +62,7 @@ const PublicProfileScreen = ({ route, navigation }) => {
         setLoading(true);
         try {
             const [profileRes, reviewsRes, tasksRes] = await Promise.all([
-                getUserProfile(userId),
+                getUserProfilePublic(userId),
                 getReviewsForUser(userId, 5),
                 getMyTasks(userId)
             ]);

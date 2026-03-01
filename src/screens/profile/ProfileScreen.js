@@ -13,7 +13,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
-import { getUserProfile } from '../../services/authService';
+import { logout, getUserProfilePublic } from '../../services/authService';
 import { getReviewsForUser } from '../../services/reviewService';
 import Avatar from '../../components/ui/Avatar';
 import Rating from '../../components/ui/Rating';
@@ -136,7 +136,7 @@ const ProfileScreen = ({ route, navigation }) => {
 
     const loadProfile = async () => {
         setLoading(true);
-        const result = await getUserProfile(userId);
+        const result = await getUserProfilePublic(userId);
         if (result.success) setProfile(result.user);
         setLoading(false);
     };

@@ -239,6 +239,17 @@ export const logout = async () => {
 // ===========================================
 // RÉCUPÉRER LE PROFIL UTILISATEUR
 // ===========================================
+export const getUserProfilePublic = async (uid) => {
+    try {
+        const docSnap = await getDoc(doc(db, 'users', uid));
+        if (docSnap.exists()) {
+            return { success: true, user: { uid: docSnap.id, ...docSnap.data() } };
+        }
+        return { success: false, error: 'Utilisateur non trouvé' };
+    } catch (error) {
+        return { success: false, error: error.message };
+    }
+};
 // ===========================================
 // METTRE À JOUR LE PROFIL
 // ===========================================

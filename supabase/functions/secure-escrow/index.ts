@@ -16,18 +16,33 @@ if (!admin.apps.length) {
 
 const db = admin.firestore()
 
+const corsHeaders = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+}
+
 serve(async (req) => {
+    // Handle CORS preflight
+    if (req.method === 'OPTIONS') {
+        return new Response('ok', { headers: corsHeaders })
+    }
+
     try {
         const { method } = req
-        if (method !== 'POST') return new Response('Method not allowed', { status: 405 })
+        if (method !== 'POST') return new Response('Method not allowed', { status: 405, headers: corsHeaders })
 
         // 1. Vérification du Token Firebase pour identifier l'utilisateur
         const authHeader = req.headers.get("Authorization")
-        if (!authHeader) return new Response('Unauthorized', { status: 401 })
+        if (!authHeader) return new Response('Authorization header missing', { status: 401, headers: corsHeaders })
 
         const token = authHeader.replace("Bearer ", "")
-        const decodedToken = await admin.auth().verifyIdToken(token)
-        const callerUid = decodedToken.uid
+        let callerUid: string;
+        try {
+            const decodedToken = await admin.auth().verifyIdToken(token)
+            callerUid = decodedToken.uid
+        } catch (e) {
+            return new Response(JSON.stringify({ error: `Invalid token: ${e.message}` }), { status: 401, headers: corsHeaders })
+        }
 
         const { action, taskId, clientId, providerId, amount, escrowId } = await req.json()
 
@@ -56,7 +71,10 @@ serve(async (req) => {
                     return escrowRef.id
                 })
 
-                return new Response(JSON.stringify({ success: true, escrowId }), { status: 200 })
+                return new Response(JSON.stringify({ success: true, escrowId }), {
+                    status: 200,
+                    headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+                })
             }
 
             case 'release_escrow': {
@@ -80,7 +98,10 @@ serve(async (req) => {
                     })
                     transaction.update(escrowRef, { status: 'released', releasedAt: admin.firestore.FieldValue.serverTimestamp() })
                 })
-                return new Response(JSON.stringify({ success: true }), { status: 200 })
+                return new Response(JSON.stringify({ success: true }), {
+                    status: 200,
+                    headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+                })
             }
 
             default:
@@ -89,6 +110,12 @@ serve(async (req) => {
 
     } catch (error) {
         console.error('[Secure Escrow] Erreur:', error.message)
-        return new Response(JSON.stringify({ error: error.message }), { status: 500 })
+        return new Response(JSON.stringify({
+            error: error.message,
+            stack: error.stack
+        }), {
+            status: 500,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
     }
 })
