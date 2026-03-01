@@ -104,6 +104,28 @@ serve(async (req) => {
                 })
             }
 
+            case 'refund_escrow': {
+                const refundEscrowRef = db.collection('escrow').doc(escrowId)
+                const refundEscrowSnap = await refundEscrowRef.get()
+                if (!refundEscrowSnap.exists) throw new Error('Escrow introuvable')
+                if (refundEscrowSnap.data().clientId !== callerUid) throw new Error('Seul le client peut rembourser les fonds')
+
+                await db.runTransaction(async (transaction) => {
+                    const data = (await transaction.get(refundEscrowRef)).data()
+                    if (data.status !== 'held') throw new Error('Fonds déjà libérés ou remboursés')
+
+                    // Rembourser le client
+                    transaction.update(db.collection('users').doc(data.clientId), {
+                        walletBalance: admin.firestore.FieldValue.increment(data.amount)
+                    })
+                    transaction.update(refundEscrowRef, { status: 'refunded', refundedAt: admin.firestore.FieldValue.serverTimestamp() })
+                })
+                return new Response(JSON.stringify({ success: true }), {
+                    status: 200,
+                    headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+                })
+            }
+
             default:
                 return new Response('Action unsupported', { status: 400 })
         }

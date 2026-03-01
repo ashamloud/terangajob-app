@@ -16,9 +16,9 @@ import {
     getDocs,
     serverTimestamp,
     increment,
+    runTransaction,
 } from 'firebase/firestore';
-import { db, auth, functions, supabaseConfig } from '../../firebaseConfig';
-import { httpsCallable } from 'firebase/functions';
+import { db, auth, supabaseConfig } from '../../firebaseConfig';
 import { notifyUser } from './notificationService';
 
 const SECURE_FUNCTIONS_URL = `${supabaseConfig.url}/functions/v1`;
