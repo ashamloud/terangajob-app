@@ -21,9 +21,40 @@ import {
     writeBatch,
     Timestamp,
 } from 'firebase/firestore';
-import { db } from '../../firebaseConfig';
+import { db, supabaseConfig } from '../../firebaseConfig';
 import { createEscrow, releaseEscrow, refundEscrow, createMultiEscrow, releaseMultiEscrows } from './paymentService';
 import { notifyUser } from './notificationService';
+
+const SECURE_FUNCTIONS_URL = `${supabaseConfig.url}/functions/v1`;
+
+// Notify workers in the same region about a new task (fire & forget)
+const notifyWorkersInRegion = async (region, taskTitle, taskId) => {
+    try {
+        const q = query(
+            collection(db, 'users'),
+            where('region', '==', region),
+        );
+        const snapshot = await getDocs(q);
+        const tokens = snapshot.docs
+            .map(d => d.data().pushToken)
+            .filter(t => t && t.startsWith('ExponentPushToken['));
+
+        if (tokens.length === 0) return;
+
+        await fetch(`${SECURE_FUNCTIONS_URL}/send-push`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'apikey': supabaseConfig.anonKey },
+            body: JSON.stringify({
+                tokens,
+                title: '🆕 Nouvelle tâche disponible !',
+                body: taskTitle,
+                data: { taskId, screen: 'TaskDetail' }
+            })
+        });
+    } catch (e) {
+        console.warn('[Push] Erreur notification région:', e.message);
+    }
+};
 
 const TASKS_COLLECTION = 'tasks';
 const APPLICATIONS_COLLECTION = 'applications';
@@ -131,6 +162,10 @@ export const createTask = async (uid, taskData) => {
         };
 
         const docRef = await addDoc(collection(db, TASKS_COLLECTION), task);
+
+        // Notifier les travailleurs de la même région (en arrière-plan)
+        notifyWorkersInRegion(taskData.region, task.title, docRef.id).catch(() => { });
+
         return { success: true, taskId: docRef.id, task };
     } catch (error) {
         return { success: false, error: error.message };

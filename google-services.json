@@ -7,9 +7,9 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:645022095119:android:eca17eb17abf2ec384907a",
+        "mobilesdk_app_id": "1:645022095119:android:bd1d5bc57afee90b84907a",
         "android_client_info": {
-          "package_name": "www.terangajob.com"
+          "package_name": "com.terangajob.app"
         }
       },
       "oauth_client": [
