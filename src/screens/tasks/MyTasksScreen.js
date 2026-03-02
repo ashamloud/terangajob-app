@@ -40,33 +40,50 @@ const MyTasksScreen = ({ navigation }) => {
     });
 
     // Gérer les options d'une tâche
-    const handleTaskOptions = (task) => {
-        if (activeTab !== 'mine') return; // Seul le client peut gérer ses tâches
+    const { archive } = useTasks(activeTab);
 
-        if (task.status === 'completed' || task.status === 'cancelled') {
-            Alert.alert(
-                task.title,
-                'Cette tâche est terminée ou annulée et ne peut plus être modifiée.',
-                [{ text: 'OK' }]
-            );
-            return;
+    const handleTaskOptions = (task) => {
+        const isFinished = task.status === 'completed' || task.status === 'cancelled';
+
+        if (activeTab !== 'mine' && !isFinished) return;
+
+        const options = [
+            { text: 'Annuler', style: 'cancel' }
+        ];
+
+        // Option d'archivage (pour tout le monde si fini)
+        if (isFinished) {
+            options.push({
+                text: 'Archiver',
+                onPress: async () => {
+                    const res = await archive(task.id);
+                    if (res.success) {
+                        // Pas besoin de refresh, le hook filtre déjà
+                        Alert.alert('Succès', 'La tâche a été archivée.');
+                    } else {
+                        Alert.alert('Erreur', res.error);
+                    }
+                }
+            });
+        }
+
+        // Options admin/owner (seulement si non fini)
+        if (activeTab === 'mine' && !isFinished) {
+            options.push({
+                text: 'Changer le statut',
+                onPress: () => showStatusPicker(task)
+            });
+            options.push({
+                text: 'Supprimer',
+                style: 'destructive',
+                onPress: () => confirmDelete(task)
+            });
         }
 
         Alert.alert(
             task.title,
-            'Que souhaitez-vous faire ?',
-            [
-                { text: 'Annuler', style: 'cancel' },
-                {
-                    text: 'Changer le statut',
-                    onPress: () => showStatusPicker(task)
-                },
-                {
-                    text: 'Supprimer',
-                    style: 'destructive',
-                    onPress: () => confirmDelete(task)
-                }
-            ]
+            isFinished ? 'Voulez-vous archiver cette tâche ?' : 'Que souhaitez-vous faire ?',
+            options
         );
     };
 

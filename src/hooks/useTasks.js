@@ -14,6 +14,7 @@ import {
     deleteTask,
     applyToTask,
     subscribeToTasks,
+    archiveTask,
 } from '../services/taskService';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -108,6 +109,15 @@ const useTasks = (mode = 'available') => {
         return result;
     };
 
+    // Archiver une tâche
+    const archive = async (taskId) => {
+        const result = await archiveTask(taskId, user?.uid);
+        if (result.success) {
+            setTasks((prev) => prev.filter((t) => t.id !== taskId));
+        }
+        return result;
+    };
+
     // Postuler à une tâche
     const apply = async (taskId, message) => {
         return applyToTask(taskId, user?.uid, message);
@@ -130,6 +140,7 @@ const useTasks = (mode = 'available') => {
         changeStatus,
         remove,
         apply,
+        archive,
         refresh,
         reload: loadTasks,
     };

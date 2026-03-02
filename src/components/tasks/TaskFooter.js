@@ -12,7 +12,8 @@ const TaskFooter = ({
     onApply,
     onMarkAsDone,
     onStatusChange,
-    insets
+    insets,
+    userData
 }) => {
     const { colors } = useTheme();
 
@@ -65,13 +66,15 @@ const TaskFooter = ({
     if (isOwner && task.status !== 'completed' && task.status !== 'cancelled') {
         return (
             <View style={[styles.actions, { borderTopColor: colors.divider, backgroundColor: colors.white, paddingBottom: bottomPadding }]}>
-                <TouchableOpacity
-                    style={[styles.cancelBtn, { borderColor: colors.error + '40' }]}
-                    onPress={() => onStatusChange('cancelled')}
-                >
-                    <MaterialCommunityIcons name="close-circle" size={18} color={colors.error} />
-                    <Text style={[styles.cancelBtnText, { color: colors.error }]}>Annuler</Text>
-                </TouchableOpacity>
+                {(task.status !== 'done' || (userData?.role === 'admin' || userData?.isAdmin)) && (
+                    <TouchableOpacity
+                        style={[styles.cancelBtn, { borderColor: colors.error + '40' }]}
+                        onPress={() => onStatusChange('cancelled')}
+                    >
+                        <MaterialCommunityIcons name="close-circle" size={18} color={colors.error} />
+                        <Text style={[styles.cancelBtnText, { color: colors.error }]}>Annuler</Text>
+                    </TouchableOpacity>
+                )}
                 {(task.status === 'in_progress' || task.status === 'assigned' || task.status === 'done') && (
                     <TouchableOpacity
                         style={[styles.applyBtn, { flex: 1.5, backgroundColor: colors.primary }]}

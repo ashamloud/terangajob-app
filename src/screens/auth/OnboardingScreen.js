@@ -37,28 +37,28 @@ const OnboardingScreen = ({ navigation }) => {
         {
             id: '1',
             icon: 'briefcase-check',
-            title: 'Bienvenue sur TerangaJob',
-            titleWo: 'Dalal ak jàmm ci TerangaJob',
-            subtitle: 'La marketplace de services n°1 au Sénégal. Trouvez des prestataires ou proposez vos compétences.',
-            subtitleWo: 'Marketplace bu gëna mag ci Senegaal. Seet kilifi wala jox sa xam-xam.',
+            title: 'Am nga talent? Am nga liggéey!',
+            titleWo: 'Am nga talent? Am nga liggéey!',
+            subtitle: 'Pas besoin de diplôme, ici ton savoir-faire suffit. Étudiants, diplômés ou débrouillards, tout le monde gagne sa vie !',
+            subtitleWo: 'Fi sa xam-xam mooy sa diplôme. Étudiants wala diplômés, ñépp am nañ fi palaas ngir liggéey.',
             color: colors.primary,
         },
         {
             id: '2',
-            icon: 'magnify',
-            title: 'Trouvez des tâches',
-            titleWo: 'Seet liggéey',
-            subtitle: 'Parcourez les offres, postulez en un clic, et commencez à travailler dès maintenant.',
-            subtitleWo: 'Xool liggeey yi, postuler ci ab klik, te tàmbali liggéey leegi.',
+            icon: 'cash-multiple',
+            title: 'Wuti sa xalis tranquillement',
+            titleWo: 'Wuti sa xalis tranquillement',
+            subtitle: 'Trouve des petits jobs pour payer tes études, aider tes parents ou lancer ton propre business.',
+            subtitleWo: 'Wut liggéey yu dëppook sa xam-xam ngir fey say jang wala tàmbali sa mbir bop.',
             color: colors.accent,
         },
         {
             id: '3',
             icon: 'shield-check',
-            title: 'Paiement sécurisé',
-            titleWo: 'Fey bu katt',
-            subtitle: 'Orange Money, Wave… Vos paiements sont protégés par notre système escrow.',
-            subtitleWo: 'Orange Money, Wave… Say fey ñu ko aar ak escrow.',
+            title: 'Fey bi sûr na, kénn du la lëf!',
+            titleWo: 'Fey bi sûr na, kénn du la lëf!',
+            subtitle: 'Ton argent est bien gardé. Une fois le travail fini, tu reçois ton cash par Wave ou Orange Money sans souci.',
+            subtitleWo: 'Say fey ñu ko aar ba nga paré. Fey bi dinga ko jot ci Wave wala Orange Money, loolu sûr na.',
             color: colors.success,
         },
     ];
@@ -94,8 +94,8 @@ const OnboardingScreen = ({ navigation }) => {
             <View style={[styles.iconCircle, { backgroundColor: item.color + '18' }]}>
                 {item.id === '1' ? (
                     <Image
-                        source={require('../../../assets/icon.png')}
-                        style={{ width: 100, height: 100 }}
+                        source={require('../../../assets/favicon.png')}
+                        style={{ width: 110, height: 110 }}
                         resizeMode="contain"
                     />
                 ) : item.id === '3' ? (

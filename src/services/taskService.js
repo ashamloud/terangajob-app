@@ -20,6 +20,7 @@ import {
     increment,
     writeBatch,
     Timestamp,
+    arrayUnion,
 } from 'firebase/firestore';
 import { db, supabaseConfig } from '../../firebaseConfig';
 import { createEscrow, releaseEscrow, refundEscrow, createMultiEscrow, releaseMultiEscrows } from './paymentService';
@@ -221,7 +222,7 @@ export const getAvailableTasks = async (filters = {}) => {
 };
 
 // ===========================================
-// MES TÂCHES (créées par moi)
+// MES TÂCHES (créées par moi) - Non archivées
 // ===========================================
 export const getMyTasks = async (uid) => {
     try {
@@ -230,7 +231,10 @@ export const getMyTasks = async (uid) => {
             where('clientId', '==', uid),
         );
         const snapshot = await getDocs(q);
-        const tasks = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        // Filtrage côté client car not-in sur array n'est pas supporté par simple index
+        const tasks = snapshot.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .filter(t => !(t.archivedBy || []).includes(uid));
 
         return { success: true, tasks };
     } catch (error) {
@@ -239,7 +243,7 @@ export const getMyTasks = async (uid) => {
 };
 
 // ===========================================
-// TÂCHES ACCEPTÉES (assignées à moi)
+// TÂCHES ACCEPTÉES (assignées à moi) - Non archivées
 // ===========================================
 export const getAssignedTasks = async (uid) => {
     try {
@@ -259,12 +263,31 @@ export const getAssignedTasks = async (uid) => {
         const snapshot2 = await getDocs(q2);
         const tasks2 = snapshot2.docs.map((d) => ({ id: d.id, ...d.data() }));
 
-        // Dédupliquer
+        // Dédupliquer et filtrer les archivées
         const taskMap = {};
-        [...tasks1, ...tasks2].forEach(t => { taskMap[t.id] = t; });
+        [...tasks1, ...tasks2].forEach(t => {
+            if (!(t.archivedBy || []).includes(uid)) {
+                taskMap[t.id] = t;
+            }
+        });
         const tasks = Object.values(taskMap);
 
         return { success: true, tasks };
+    } catch (error) {
+        return { success: false, error: error.message };
+    }
+};
+
+// ===========================================
+// ARCHIVER UNE TÂCHE
+// ===========================================
+export const archiveTask = async (taskId, uid) => {
+    try {
+        await updateDoc(doc(db, TASKS_COLLECTION, taskId), {
+            archivedBy: arrayUnion(uid),
+            updatedAt: serverTimestamp(),
+        });
+        return { success: true };
     } catch (error) {
         return { success: false, error: error.message };
     }
@@ -289,19 +312,25 @@ export const updateTask = async (taskId, data) => {
 // CHANGER LE STATUT D'UNE TÂCHE (OWNER ONLY)
 // Le propriétaire ne peut que annuler ou terminer
 // ===========================================
-export const updateTaskStatus = async (taskId, status, userId = null) => {
+export const updateTaskStatus = async (taskId, status, isAdmin = false) => {
     try {
         const taskSnap = await getDoc(doc(db, TASKS_COLLECTION, taskId));
         if (!taskSnap.exists()) return { success: false, error: 'Tâche non trouvée' };
 
         const taskData = taskSnap.data();
 
-        // Vérifier que le statut a est final (seul owner peut annuler ou terminer)
+        // Vérifier que le statut est final (seul owner peut annuler ou terminer)
         if (status !== 'cancelled' && status !== 'completed') {
             return { success: false, error: 'Vous ne pouvez que annuler ou terminer une tâche.' };
         }
 
-        if (taskData.status === 'completed' || taskData.status === 'cancelled') {
+        // Restriction d'annulation si "done" (sauf pour l'admin)
+        if (status === 'cancelled' && taskData.status === 'done' && !isAdmin) {
+            return { success: false, error: 'Une tâche marquée comme "faite" ne peut plus être annulée. Veuillez contacter le support en cas de litige.' };
+        }
+
+        // Si la tâche est déjà terminée ou annulée, seul l'admin peut la modifier (pour annuler)
+        if ((taskData.status === 'completed' || taskData.status === 'cancelled') && !isAdmin) {
             return { success: false, error: 'Cette tâche ne peut plus être modifiée.' };
         }
 

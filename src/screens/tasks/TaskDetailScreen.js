@@ -193,6 +193,11 @@ const TaskDetailScreen = ({ route, navigation }) => {
             Alert.alert('Action impossible', 'Vous ne pouvez que annuler ou terminer une tâche.');
             return;
         }
+        if (newStatus === 'cancelled' && task.status === 'done') {
+            Alert.alert('Action impossible', 'Une tâche marquée comme "faite" ne peut plus être annulée.');
+            return;
+        }
+
         if (task.status === 'completed' || task.status === 'cancelled') {
             Alert.alert('Action impossible', 'Une tâche terminée ou annulée ne peut plus être modifiée.');
             return;
@@ -207,7 +212,8 @@ const TaskDetailScreen = ({ route, navigation }) => {
                 {
                     text: 'Confirmer',
                     onPress: async () => {
-                        const result = await updateTaskStatus(task.id, newStatus);
+                        const isAdmin = userData?.role === 'admin' || userData?.isAdmin;
+                        const result = await updateTaskStatus(task.id, newStatus, isAdmin);
                         if (result.success) {
                             const freshResult = await getTaskById(task.id);
                             if (freshResult.success) {
@@ -325,6 +331,7 @@ const TaskDetailScreen = ({ route, navigation }) => {
                 isOwner={isOwner}
                 isAssigned={isAssigned}
                 task={task}
+                userData={userData}
                 onContact={handleContact}
                 onApply={() => setApplyModalVisible(true)}
                 onMarkAsDone={handleMarkAsDone}
