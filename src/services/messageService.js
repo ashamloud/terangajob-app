@@ -39,6 +39,36 @@ export const deleteMessage = async (conversationId, messageId) => {
 };
 
 // ===========================================
+// SUPPRIMER UNE CONVERSATION (SOFT DELETE)
+// ===========================================
+export const deleteConversation = async (conversationId, uid) => {
+    try {
+        const convRef = doc(db, CONVERSATIONS_COLLECTION, conversationId);
+        const convDoc = await getDoc(convRef);
+
+        if (!convDoc.exists()) return { success: false, error: 'Conversation introuvable' };
+
+        const participants = convDoc.data().participants || [];
+        const updatedParticipants = participants.filter(p => p !== uid);
+
+        if (updatedParticipants.length === 0) {
+            // Hard delete if no participants left
+            await deleteDoc(convRef);
+        } else {
+            // Soft delete by removing user from participants
+            await updateDoc(convRef, {
+                participants: updatedParticipants
+            });
+        }
+
+        return { success: true };
+    } catch (error) {
+        console.error('Erreur deleteConversation:', error);
+        return { success: false, error: error.message };
+    }
+};
+
+// ===========================================
 // NETTOYAGE DES ANCIENNES DISCUSSIONS (15 JOURS)
 // ===========================================
 export const cleanupOldConversations = async () => {

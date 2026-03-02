@@ -67,8 +67,12 @@ export const rechargeWallet = async (uid, amount, method, receiptUrl) => {
                 })
             });
 
-            const result = await response.json();
-            if (!response.ok) throw new Error(result.error || 'Erreur d\'initialisation du paiement');
+            const rawText = await response.text();
+            console.log('[DEBUG rechargeWallet raw response]', rawText);
+            let result = {};
+            try { result = JSON.parse(rawText); } catch (e) { }
+
+            if (!response.ok) throw new Error(result.error || result.message || 'Erreur d\'initialisation du paiement');
 
             return {
                 success: true,
@@ -129,8 +133,12 @@ export const createEscrow = async (clientId, providerId, taskId, amount) => {
             })
         });
 
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || 'Erreur serveur');
+        const rawText = await response.text();
+        console.log('[DEBUG createEscrow raw response]', rawText);
+        let result = {};
+        try { result = JSON.parse(rawText); } catch (e) { }
+
+        if (!response.ok) throw new Error(result.error || result.message || 'Erreur serveur');
 
         return { success: true, escrowId: result.escrowId };
     } catch (error) {

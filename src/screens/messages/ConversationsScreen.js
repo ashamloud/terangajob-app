@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect } from 'react';
 import {
-    View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator,
+    View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Alert
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -13,6 +13,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useConversations } from '../../hooks/useMessages';
 import { useAuth } from '../../contexts/AuthContext';
 import { getUserProfilePublic } from '../../services/authService';
+import { deleteConversation } from '../../services/messageService';
 import Avatar from '../../components/ui/Avatar';
 
 import { useTheme } from '../../contexts/ThemeContext';
@@ -22,6 +23,9 @@ const ConversationsScreen = ({ navigation }) => {
     const { conversations, loading } = useConversations();
     const { colors } = useTheme(); // On récupère les couleurs du thème actuel
     const [participantProfiles, setParticipantProfiles] = useState({});
+    const [selectedIds, setSelectedIds] = useState([]);
+
+    const isSelectionMode = selectedIds.length > 0;
 
     // Trier les conversations par date (client-side car index Firestore manquant)
     const sortedConversations = [...conversations].sort((a, b) => {
@@ -78,6 +82,35 @@ const ConversationsScreen = ({ navigation }) => {
         return conversation.participants?.find((p) => p !== user?.uid) || null;
     };
 
+    const toggleSelection = (id) => {
+        if (selectedIds.includes(id)) {
+            setSelectedIds(selectedIds.filter(selId => selId !== id));
+        } else {
+            setSelectedIds([...selectedIds, id]);
+        }
+    };
+
+    const handleDeleteSelected = () => {
+        Alert.alert(
+            'Supprimer',
+            `Supprimer ${selectedIds.length} conversation(s) ?`,
+            [
+                { text: 'Annuler', style: 'cancel' },
+                {
+                    text: 'Supprimer',
+                    style: 'destructive',
+                    onPress: async () => {
+                        const idsToDelete = [...selectedIds];
+                        setSelectedIds([]);
+                        for (const id of idsToDelete) {
+                            await deleteConversation(id, user.uid);
+                        }
+                    }
+                }
+            ]
+        );
+    };
+
     const renderConversation = ({ item }) => {
         const otherId = getOtherParticipant(item);
         const otherProfile = participantProfiles[otherId];
@@ -86,16 +119,27 @@ const ConversationsScreen = ({ navigation }) => {
             : 'Chargement...';
         const unread = item.unreadCount?.[user?.uid] || 0;
 
+        const isSelected = selectedIds.includes(item.id);
+
         return (
             <TouchableOpacity
-                style={[styles.conversationItem, unread > 0 && styles.conversationUnread]}
-                onPress={() =>
-                    navigation.navigate('Chat', {
-                        conversationId: item.id,
-                        otherUserId: otherId,
-                        otherUserName: otherName,
-                    })
-                }
+                style={[
+                    styles.conversationItem,
+                    unread > 0 && styles.conversationUnread,
+                    isSelected && { backgroundColor: colors.primary + '15' }
+                ]}
+                onPress={() => {
+                    if (isSelectionMode) {
+                        toggleSelection(item.id);
+                    } else {
+                        navigation.navigate('Chat', {
+                            conversationId: item.id,
+                            otherUserId: otherId,
+                            otherUserName: otherName,
+                        });
+                    }
+                }}
+                onLongPress={() => toggleSelection(item.id)}
                 activeOpacity={0.75}
             >
                 <TouchableOpacity
@@ -131,10 +175,13 @@ const ConversationsScreen = ({ navigation }) => {
                             {item.lastMessageBy === user?.uid ? '✓ ' : ''}
                             {item.lastMessage || 'Nouvelle conversation'}
                         </Text>
-                        {unread > 0 && (
+                        {unread > 0 && !isSelected && (
                             <View style={styles.unreadBadge}>
                                 <Text style={styles.unreadText}>{unread}</Text>
                             </View>
+                        )}
+                        {isSelected && (
+                            <MaterialCommunityIcons name="check-circle" size={24} color={colors.primary} />
                         )}
                     </View>
                 </View>
@@ -145,10 +192,27 @@ const ConversationsScreen = ({ navigation }) => {
     return (
         <SafeAreaView style={styles.container} edges={['top']}>
             <View style={styles.header}>
-                <Text style={styles.title}>Messages</Text>
-                <Text style={styles.subtitle}>
-                    {conversations.length} conversation{conversations.length !== 1 ? 's' : ''}
-                </Text>
+                <View>
+                    <Text style={styles.title}>
+                        {isSelectionMode ? `${selectedIds.length} sélectionnée(s)` : 'Messages'}
+                    </Text>
+                    {!isSelectionMode && (
+                        <Text style={styles.subtitle}>
+                            {conversations.length} conversation{conversations.length !== 1 ? 's' : ''}
+                        </Text>
+                    )}
+                </View>
+
+                {isSelectionMode && (
+                    <View style={{ flexDirection: 'row', gap: 16 }}>
+                        <TouchableOpacity onPress={handleDeleteSelected}>
+                            <MaterialCommunityIcons name="delete-outline" size={28} color={colors.error || '#F44336'} />
+                        </TouchableOpacity>
+                        <TouchableOpacity onPress={() => setSelectedIds([])}>
+                            <MaterialCommunityIcons name="close" size={28} color={colors.textPrimary} />
+                        </TouchableOpacity>
+                    </View>
+                )}
             </View>
 
             {loading ? (
@@ -181,6 +245,7 @@ const ConversationsScreen = ({ navigation }) => {
 const getStyles = (colors) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: {
+        flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
         paddingHorizontal: 16, paddingVertical: 14,
         backgroundColor: colors.white, borderBottomWidth: 1, borderBottomColor: colors.divider,
     },

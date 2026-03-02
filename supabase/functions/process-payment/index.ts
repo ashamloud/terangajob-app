@@ -30,8 +30,14 @@ serve(async (req) => {
         if (!authHeader) return new Response('Unauthorized', { status: 401, headers: corsHeaders })
 
         const token = authHeader.replace("Bearer ", "")
-        const decodedToken = await admin.auth().verifyIdToken(token)
-        const callerUid = decodedToken.uid
+        let callerUid = "";
+        try {
+            const decodedToken = await admin.auth().verifyIdToken(token)
+            callerUid = decodedToken.uid
+        } catch (jwtError) {
+            console.error('[Firebase Admin] JWT Error:', jwtError);
+            throw new Error(`Firebase JWT Error: ${jwtError.message}`);
+        }
 
         const { amount, description, provider } = await req.json()
 

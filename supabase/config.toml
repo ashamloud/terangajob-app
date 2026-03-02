@@ -1,0 +1,13 @@
+project_id = "hazwqgnhrshbewqzwkhy"
+
+[functions.process-payment]
+verify_jwt = false
+
+[functions.paydunya-webhook]
+verify_jwt = false
+
+[functions.secure-escrow]
+verify_jwt = false
+
+[functions.send-push]
+verify_jwt = false
