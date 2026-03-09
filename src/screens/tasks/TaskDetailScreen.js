@@ -8,7 +8,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
 import {
     getTaskById, applyToTask, updateTaskStatus,
-    incrementTaskViews, getTaskApplications,
+    incrementTaskViews, getTaskApplications, subscribeToApplications,
     acceptApplication, rejectApplication, markTaskAsDone,
 } from '../../services/taskService';
 import { getOrCreateConversation } from '../../services/messageService';
@@ -59,10 +59,38 @@ const TaskDetailScreen = ({ route, navigation }) => {
     useEffect(() => {
         loadTask();
         if (taskId) incrementTaskViews(taskId);
-    }, []);
+
+        // Proactive prompt for owner if task is done
+        if (isOwner && task?.status === 'done') {
+            setTimeout(() => {
+                Alert.alert(
+                    'Travail terminé ! 🎊',
+                    'Le prestataire a marqué la tâche comme terminée. Souhaitez-vous valider le travail et libérer le paiement maintenant ?',
+                    [
+                        { text: 'Plus tard', style: 'cancel' },
+                        { text: 'Valider & Payer', onPress: () => handleStatusChange('completed') }
+                    ]
+                );
+            }, 1000);
+        }
+    }, [isOwner, task?.status === 'done']);
 
     useEffect(() => {
-        if (isOwner && task?.id) loadApplications();
+        if (isOwner && task?.id) {
+            setLoadingApps(true);
+            const unsubscribe = subscribeToApplications(
+                task.id,
+                (newApps) => {
+                    setApplications(newApps);
+                    setLoadingApps(false);
+                },
+                (error) => {
+                    console.error('[TaskDetail] Apps Error:', error);
+                    setLoadingApps(false);
+                }
+            );
+            return () => unsubscribe();
+        }
     }, [isOwner, task?.id]);
 
     const loadTask = async () => {
@@ -80,14 +108,6 @@ const TaskDetailScreen = ({ route, navigation }) => {
         if (result.success) setClient(result.user);
     };
 
-    const loadApplications = async () => {
-        setLoadingApps(true);
-        const result = await getTaskApplications(task?.id || taskId);
-        if (result.success) {
-            setApplications(result.applications);
-        }
-        setLoadingApps(false);
-    };
 
     const handleApply = async () => {
         setApplying(true);
@@ -135,7 +155,6 @@ const TaskDetailScreen = ({ route, navigation }) => {
             if (result.success) {
                 const freshResult = await getTaskById(task.id);
                 if (freshResult.success) setTask(freshResult.task);
-                loadApplications();
                 notifyUser(application.applicantId, 'task', 'Candidature acceptée ! 🎉',
                     `Votre candidature pour "${task.title}" a été acceptée.`,
                     { taskId: task.id }
@@ -176,11 +195,10 @@ const TaskDetailScreen = ({ route, navigation }) => {
                     onPress: async () => {
                         const result = await rejectApplication(application.id);
                         if (result.success) {
-                            loadApplications();
                             notifyUser(application.applicantId, 'task', 'Candidature non retenue',
                                 `Votre candidature pour "${task.title}" n'a pas été retenue.`,
                                 { taskId: task.id }
-                            );
+                            ).catch(() => { });
                         }
                     },
                 },
@@ -379,7 +397,6 @@ const TaskDetailScreen = ({ route, navigation }) => {
                             if (result.success) {
                                 const freshResult = await getTaskById(task.id);
                                 if (freshResult.success) setTask(freshResult.task);
-                                loadApplications();
                                 notifyUser(selectedApplication.applicantId, 'task', 'Candidature acceptée ! 🎉',
                                     `Votre candidature pour "${task.title}" a été acceptée.`,
                                     { taskId: task.id }
@@ -408,7 +425,7 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     navbar: {
         flexDirection: 'row', alignItems: 'center',
         justifyContent: 'space-between', paddingHorizontal: 16,
-        paddingVertical: 12, backgroundColor: colors.white,
+        paddingVertical: 12, backgroundColor: colors.card,
         borderBottomWidth: 1, borderBottomColor: colors.divider,
     },
     backBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },

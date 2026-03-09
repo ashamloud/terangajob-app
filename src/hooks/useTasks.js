@@ -1,6 +1,7 @@
 // ===========================================
 // useTasks.js — TerangaJob
 // Hook pour la gestion des tâches
+// Avec cache stale-while-revalidate
 // ===========================================
 
 import { useState, useEffect, useCallback } from 'react';
@@ -14,9 +15,25 @@ import {
     deleteTask,
     applyToTask,
     subscribeToTasks,
+    subscribeToMyTasks,
+    subscribeToAssignedTasks,
     archiveTask,
 } from '../services/taskService';
 import { useAuth } from '../contexts/AuthContext';
+import { cacheGet, cacheSet, CACHE_KEYS } from '../services/cacheService';
+
+const MODE_CACHE_MAP = {
+    available: CACHE_KEYS.HOME_TASKS,
+    mine: CACHE_KEYS.MY_TASKS,
+    assigned: CACHE_KEYS.ASSIGNED_TASKS,
+};
+
+// Convertir les timestamps Firestore pour la sérialisation
+const serializeTasks = (tasks) => tasks.map(t => ({
+    ...t,
+    createdAt: t.createdAt?.toDate ? t.createdAt.toDate().toISOString() : t.createdAt,
+    updatedAt: t.updatedAt?.toDate ? t.updatedAt.toDate().toISOString() : t.updatedAt,
+}));
 
 const useTasks = (mode = 'available') => {
     const { user } = useAuth();
@@ -54,20 +71,80 @@ const useTasks = (mode = 'available') => {
     }, [mode, user?.uid]);
 
     useEffect(() => {
-        if (mode === 'available') {
-            // Écoute en temps réel pour les tâches disponibles
-            const unsubscribe = subscribeToTasks({}, (updatedTasks) => {
-                setTasks(updatedTasks);
-                setLoading(false);
-            }, (err) => {
-                setError(err.message);
-                setLoading(false);
+        if (!user?.uid) return;
+
+        let unsubscribe;
+        setLoading(true);
+
+        // Stale-while-revalidate: charger le cache d'abord
+        const cacheKey = MODE_CACHE_MAP[mode];
+        if (cacheKey) {
+            cacheGet(cacheKey, true).then(cached => {
+                if (cached && cached.length > 0) {
+                    setTasks(cached);
+                    setLoading(false);
+                }
             });
-            return () => unsubscribe();
-        } else {
-            loadTasks();
         }
-    }, [mode, loadTasks]);
+
+        const onUpdate = (updatedTasks) => {
+            setTasks(updatedTasks);
+            setLoading(false);
+            setRefreshing(false);
+            // Sauvegarder en cache
+            if (cacheKey) {
+                cacheSet(cacheKey, serializeTasks(updatedTasks), 60);
+            }
+        };
+
+        const onError = (err) => {
+            console.error(`[useTasks] Error in mode ${mode}:`, err);
+            setError(err.message);
+            setLoading(false);
+            setRefreshing(false);
+        };
+
+        if (mode === 'available') {
+            unsubscribe = subscribeToTasks({}, onUpdate, onError);
+        } else if (mode === 'mine') {
+            unsubscribe = subscribeToMyTasks(user.uid, onUpdate, onError);
+        } else if (mode === 'assigned') {
+            unsubscribe = subscribeToAssignedTasks(user.uid, onUpdate, onError);
+        } else if (mode === 'ongoing') {
+            // Mode combiné pour les tâches en cours
+            let mineTasks = [];
+            let assignedTasks = [];
+
+            const updateCombined = () => {
+                const combined = [...mineTasks, ...assignedTasks]
+                    .filter(t => t.status === 'in_progress' || t.status === 'assigned' || t.status === 'done')
+                    // Éviter les doublons si l'utilisateur s'assigne à lui-même (peu probable mais possible)
+                    .filter((v, i, a) => a.findIndex(t => t.id === v.id) === i);
+                setTasks(combined);
+                setLoading(false);
+                setRefreshing(false);
+            };
+
+            const unsubMine = subscribeToMyTasks(user.uid, (t) => {
+                mineTasks = t;
+                updateCombined();
+            }, onError);
+
+            const unsubAssigned = subscribeToAssignedTasks(user.uid, (t) => {
+                assignedTasks = t;
+                updateCombined();
+            }, onError);
+
+            unsubscribe = () => {
+                unsubMine();
+                unsubAssigned();
+            };
+        }
+
+        return () => {
+            if (unsubscribe) unsubscribe();
+        };
+    }, [mode, user?.uid]);
 
     // Créer une tâche
     const create = async (taskData) => {

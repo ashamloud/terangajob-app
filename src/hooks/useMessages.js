@@ -17,16 +17,34 @@ import { useAuth } from '../contexts/AuthContext';
 export const useConversations = () => {
     const { user } = useAuth();
     const [conversations, setConversations] = useState([]);
+    const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
     useEffect(() => {
-        if (!user?.uid) return;
+        if (!user?.uid) {
+            setLoading(false);
+            return;
+        }
 
         const unsubscribe = subscribeToConversations(
             user.uid,
-            (updatedConversations) => {
-                setConversations(updatedConversations);
+            (newConvs) => {
+                // Trier par date du dernier message
+                const sorted = [...newConvs].sort((a, b) => {
+                    const timeA = a.lastMessageAt?.toDate ? a.lastMessageAt.toDate() : new Date(0);
+                    const timeB = b.lastMessageAt?.toDate ? b.lastMessageAt.toDate() : new Date(0);
+                    return timeB - timeA;
+                });
+
+                setConversations(sorted);
+
+                // Calculer le total des messages non lus pour cet utilisateur
+                const unread = sorted.reduce((acc, conv) => {
+                    return acc + (conv.unreadCount?.[user.uid] || 0);
+                }, 0);
+
+                setUnreadMessagesCount(unread);
                 setLoading(false);
             },
             (err) => {
@@ -38,7 +56,7 @@ export const useConversations = () => {
         return () => unsubscribe();
     }, [user?.uid]);
 
-    return { conversations, loading, error };
+    return { conversations, unreadMessagesCount, loading, error };
 };
 
 // Hook pour un chat (messages d'une conversation)

@@ -34,7 +34,7 @@ const TaskApplications = ({
                     {loadingApps ? (
                         <ActivityIndicator color={colors.primary} style={{ paddingVertical: 16 }} />
                     ) : pendingApps.length === 0 ? (
-                        <View style={[styles.emptyApplicants, { backgroundColor: colors.white }]}>
+                        <View style={[styles.emptyApplicants, { backgroundColor: colors.card }]}>
                             <MaterialCommunityIcons name="account-search-outline" size={36} color={colors.textLight} />
                             <Text style={[styles.emptyApplicantsText, { color: colors.textLight }]}>
                                 {i18n.t('tasks.noApplicants')}
@@ -43,7 +43,7 @@ const TaskApplications = ({
                     ) : (
                         pendingApps.map((app) => {
                             return (
-                                <View key={app.id} style={[styles.applicantCard, { backgroundColor: colors.white, borderColor: colors.divider }]}>
+                                <View key={app.id} style={[styles.applicantCard, { backgroundColor: colors.card, borderColor: colors.divider }]}>
                                     <TouchableOpacity
                                         style={styles.applicantHeader}
                                         onPress={() => onNavigateToProfile(app.applicantId)}
@@ -105,7 +105,7 @@ const TaskApplications = ({
                     </Text>
                     {acceptedApps.map((app) => {
                         return (
-                            <View key={app.id} style={[styles.applicantCard, { backgroundColor: colors.white, borderColor: colors.success + '30' }]}>
+                            <View key={app.id} style={[styles.applicantCard, { backgroundColor: colors.card, borderColor: colors.success + '30' }]}>
                                 <TouchableOpacity
                                     style={styles.applicantHeader}
                                     onPress={() => onNavigateToProfile(app.applicantId)}

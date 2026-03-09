@@ -1,88 +1,88 @@
 // ===========================================
 // Palette de couleurs TerangaJob
-// Mode clair + Mode sombre optimisé
+// Bleu foncé professionnel — Élégant et lisible
 // ===========================================
 
-// Thème clair
+// Thème clair — Bleu foncé
 export const lightColors = {
-    primary: '#0066FF',
-    primarySurface: '#E6F0FF',
-    accent: '#FF4D4D',
-    success: '#10B981',
-    info: '#3B82F6',
-    warning: '#F59E0B',
-    secondary: '#FFD600',
-    error: '#EF4444',
-    verified: '#0066FF',
-    online: '#10B981',
-    urgent: '#EF4444',
-    urgentBackground: '#FEF2F2',
-    primaryLight: '#DBEAFE',
-    offline: '#9CA3AF',
-    overlay: 'rgba(0,0,0,0.5)',
+    primary: '#1B4F72',
+    primarySurface: '#E8EEF4',
+    accent: '#E74C3C',
+    success: '#27AE60',
+    info: '#1B4F72',
+    warning: '#F39C12',
+    secondary: '#F39C12',
+    error: '#E74C3C',
+    verified: '#2E86C1',
+    online: '#27AE60',
+    urgent: '#E74C3C',
+    urgentBackground: '#FDEDEC',
+    primaryLight: '#D4E2EF',
+    offline: '#B0B8C1',
+    overlay: 'rgba(0,0,0,0.4)',
 
-    // Fonds
+    // Fonds — Blanc propre
     white: '#FFFFFF',
-    background: '#F8FAFC',
+    background: '#F8F9FA',
     card: '#FFFFFF',
-    surface: '#F1F5F9',
-    unreadBackground: '#EFF6FF',
+    surface: '#F0F2F5',
+    unreadBackground: '#E8EEF4',
+
+    // Textes — Contraste net
+    black: '#000000',
+    textPrimary: '#1C2331',
+    textSecondary: '#566573',
+    textLight: '#95A5A6',
+    textOnPrimary: '#FFFFFF',
+    textOnAccent: '#FFFFFF',
+    textOnSecondary: '#1C2331',
+    textOnSurface: '#1C2331',
+
+    // UI — Borders
+    border: '#D5D8DC',
+    divider: '#EAECEE',
+    placeholder: '#AEB6BF',
+};
+
+// Thème sombre — Bleu foncé dark
+export const darkColors = {
+    primary: '#5DADE2',
+    primarySurface: '#152642',
+    accent: '#F1948A',
+    success: '#58D68D',
+    info: '#5DADE2',
+    warning: '#F4D03F',
+    secondary: '#F4D03F',
+    error: '#F1948A',
+    verified: '#5DADE2',
+    online: '#58D68D',
+    urgent: '#F1948A',
+    urgentBackground: '#3D1111',
+    primaryLight: '#1A3350',
+    offline: '#6B7280',
+    overlay: 'rgba(0,0,0,0.7)',
+
+    // Fonds — Noir épuré
+    white: '#1A1D26',
+    background: '#111318',
+    card: '#1E2128',
+    surface: '#252830',
+    unreadBackground: '#152642',
 
     // Textes
     black: '#000000',
-    textPrimary: '#0F172A',
-    textSecondary: '#475569',
-    textLight: '#94A3B8',
+    textPrimary: '#ECF0F1',
+    textSecondary: '#BDC3C7',
+    textLight: '#839192',
     textOnPrimary: '#FFFFFF',
     textOnAccent: '#FFFFFF',
-    textOnSecondary: '#000000',
-    textOnSurface: '#0F172A',
+    textOnSecondary: '#ECF0F1',
+    textOnSurface: '#ECF0F1',
 
     // UI
-    border: '#CBD5E1',
-    divider: '#E2E8F0',
-    placeholder: '#94A3B8',
-};
-
-// Thème sombre — optimisé pour lisibilité et esthétique
-export const darkColors = {
-    primary: '#60A5FA',
-    primarySurface: '#172554',
-    accent: '#F87171',
-    success: '#34D399',
-    info: '#60A5FA',
-    warning: '#FBBF24',
-    secondary: '#FCD34D',
-    error: '#F87171',
-    verified: '#60A5FA',
-    online: '#34D399',
-    urgent: '#F87171',
-    urgentBackground: '#450A0A',
-    primaryLight: '#1E3A5F',
-    offline: '#6B7280',
-    overlay: 'rgba(0,0,0,0.75)',
-
-    // Fonds — noir profond avec nuances
-    white: '#1E1E2E',
-    background: '#0F0F1A',
-    card: '#1E1E2E',
-    surface: '#252538',
-    unreadBackground: '#1A1A3A',
-
-    // Textes — contraste élevé
-    black: '#000000',
-    textPrimary: '#F1F5F9',
-    textSecondary: '#CBD5E1',
-    textLight: '#94A3B8',
-    textOnPrimary: '#FFFFFF',
-    textOnAccent: '#FFFFFF',
-    textOnSecondary: '#F1F5F9',
-    textOnSurface: '#F1F5F9',
-
-    // UI — bordures visibles
-    border: '#334155',
-    divider: '#2D2D42',
-    placeholder: '#64748B',
+    border: '#2C3038',
+    divider: '#252830',
+    placeholder: '#6B7280',
 };
 
 // Export par défaut (light par défaut)

@@ -186,10 +186,12 @@ const SearchScreen = ({ navigation }) => {
                     data={tasks}
                     keyExtractor={(item) => item.id}
                     renderItem={({ item }) => (
-                        <TaskCard
-                            task={item}
-                            onPress={() => navigation.navigate('TaskDetail', { taskId: item.id, task: item })}
-                        />
+                        <View style={{ paddingHorizontal: 16 }}>
+                            <TaskCard
+                                task={item}
+                                onPress={() => navigation.navigate('TaskDetail', { taskId: item.id, task: item })}
+                            />
+                        </View>
                     )}
                     ListHeaderComponent={
                         <Text style={styles.resultCount}>

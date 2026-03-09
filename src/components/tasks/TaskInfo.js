@@ -34,7 +34,7 @@ const TaskInfo = ({ task }) => {
             <Text style={[styles.description, { color: colors.textPrimary }]}>{task.description || 'Aucune description.'}</Text>
 
             <Text style={[styles.sectionLabel, { color: colors.textSecondary, marginTop: 16 }]}>Détails</Text>
-            <View style={[styles.detailsCard, { backgroundColor: colors.white }]}>
+            <View style={[styles.detailsCard, { backgroundColor: colors.card }]}>
                 <DetailRow icon="map-marker" label="Localisation" value={`${task.ville || ''} ${task.region || ''}`.trim() || 'Non spécifié'} />
                 <DetailRow icon="cash" label="Budget" value={formatBudget(task.budget, task.budgetType)} highlight />
                 <DetailRow icon="account-multiple" label="Candidats" value={`${task.applicantsCount || 0} candidature(s)`} />

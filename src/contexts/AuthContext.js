@@ -5,7 +5,7 @@
 
 import React, { createContext, useState, useEffect, useContext } from 'react';
 import { AppState } from 'react-native';
-import { onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged, sendEmailVerification } from 'firebase/auth';
 import { doc, onSnapshot, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../../firebaseConfig';
 import {
@@ -52,6 +52,11 @@ export const AuthProvider = ({ children }) => {
 
                 // Marquer en ligne
                 setOnlineStatus(firebaseUser.uid, true);
+
+                // Enregistrer pour les push notifications
+                registerForPushNotifications(firebaseUser.uid).catch(err => {
+                    console.warn('[Push] Registration failed on start:', err.message);
+                });
 
                 // Écouter les changements du profil en temps réel
                 const userRef = doc(db, 'users', firebaseUser.uid);
@@ -171,6 +176,17 @@ export const AuthProvider = ({ children }) => {
         return await updateProfileService(user.uid, data);
     };
 
+    // Renvoyer l'email de vérification
+    const resendVerification = async () => {
+        if (!user) return { success: false, error: 'Non connecté' };
+        try {
+            await sendEmailVerification(user);
+            return { success: true };
+        } catch (error) {
+            return { success: false, error: error.message };
+        }
+    };
+
     // Effacer les erreurs
     const clearError = () => setAuthError(null);
 
@@ -184,9 +200,11 @@ export const AuthProvider = ({ children }) => {
         googleLogin,
         logout,
         resetPassword,
+        resendVerification,
         updateProfile,
         clearError,
         isAuthenticated: !!user,
+        isEmailVerified: user?.emailVerified || false,
         isVerified: userData?.isVerified || false,
     };
 

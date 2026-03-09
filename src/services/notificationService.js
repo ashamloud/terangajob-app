@@ -7,6 +7,7 @@ import {
     collection,
     doc,
     addDoc,
+    getDoc,
     getDocs,
     updateDoc,
     query,
@@ -19,6 +20,7 @@ import {
     writeBatch,
 } from 'firebase/firestore';
 import { db } from '../../firebaseConfig';
+import { sendPushNotification } from './pushService';
 
 const NOTIFICATIONS_COLLECTION = 'notifications';
 
@@ -27,6 +29,7 @@ const NOTIFICATIONS_COLLECTION = 'notifications';
 // ===========================================
 export const createNotification = async (uid, notification) => {
     try {
+        // 1. Sauvegarder dans Firestore (Historique in-app)
         await addDoc(collection(db, NOTIFICATIONS_COLLECTION), {
             uid,
             title: notification.title,
@@ -36,8 +39,24 @@ export const createNotification = async (uid, notification) => {
             read: false,
             createdAt: serverTimestamp(),
         });
+
+        // 2. Envoyer une notification Push (Alerte système)
+        const userSnap = await getDoc(doc(db, 'users', uid));
+        if (userSnap.exists()) {
+            const userData = userSnap.data();
+            if (userData.pushToken) {
+                await sendPushNotification(
+                    userData.pushToken,
+                    notification.title,
+                    notification.body,
+                    { ...notification.data, type: notification.type }
+                );
+            }
+        }
+
         return { success: true };
     } catch (error) {
+        console.error('[NotificationService] Error:', error);
         return { success: false, error: error.message };
     }
 };
@@ -117,53 +136,27 @@ export const markAllNotificationsAsRead = async (uid) => {
 // ÉCOUTER LES NOTIFICATIONS EN TEMPS RÉEL
 // ===========================================
 export const subscribeToNotifications = (uid, onUpdate, onError) => {
-    // Essayer d'abord avec orderBy, sinon fallback sans
-    try {
-        const q = query(
-            collection(db, NOTIFICATIONS_COLLECTION),
-            where('uid', '==', uid),
-            orderBy('createdAt', 'desc'),
-            limit(30)
-        );
+    // Utiliser une requête simple sans orderBy pour éviter les erreurs d'index
+    // On triera côté client pour garantir la fiabilité du temps réel
+    const q = query(
+        collection(db, NOTIFICATIONS_COLLECTION),
+        where('uid', '==', uid),
+        limit(50)
+    );
 
-        return onSnapshot(q, (snapshot) => {
-            const notifications = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-            onUpdate(notifications);
-        }, (error) => {
-            console.warn('[Notifications] onSnapshot with orderBy failed, trying fallback:', error.message);
-            // Fallback: query sans orderBy
-            const qFallback = query(
-                collection(db, NOTIFICATIONS_COLLECTION),
-                where('uid', '==', uid),
-                limit(30)
-            );
-            return onSnapshot(qFallback, (snapshot2) => {
-                const notifications = snapshot2.docs.map((d) => ({ id: d.id, ...d.data() }));
-                notifications.sort((a, b) => {
-                    const dateA = a.createdAt?.toDate ? a.createdAt.toDate() : new Date(0);
-                    const dateB = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(0);
-                    return dateB - dateA;
-                });
-                onUpdate(notifications);
-            }, onError);
+    return onSnapshot(q, (snapshot) => {
+        const notifications = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        // Tri côté client
+        notifications.sort((a, b) => {
+            const dateA = a.createdAt?.toDate ? a.createdAt.toDate() : new Date(0);
+            const dateB = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(0);
+            return dateB - dateA;
         });
-    } catch (err) {
-        // Ultime fallback
-        const qSimple = query(
-            collection(db, NOTIFICATIONS_COLLECTION),
-            where('uid', '==', uid),
-            limit(30)
-        );
-        return onSnapshot(qSimple, (snapshot) => {
-            const notifications = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-            notifications.sort((a, b) => {
-                const dateA = a.createdAt?.toDate ? a.createdAt.toDate() : new Date(0);
-                const dateB = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(0);
-                return dateB - dateA;
-            });
-            onUpdate(notifications);
-        }, onError);
-    }
+        onUpdate(notifications);
+    }, (error) => {
+        console.error('[Notifications] subscribe error:', error);
+        if (onError) onError(error);
+    });
 };
 
 // ===========================================

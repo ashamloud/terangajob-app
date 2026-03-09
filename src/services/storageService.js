@@ -24,7 +24,6 @@ const compressImage = async (uri, maxWidth = 800, quality = 0.7) => {
         return uri;
     } catch (e) {
         // Si expo-image-manipulator n'est pas installé, on continue sans compression
-        console.log('Compression non disponible, upload direct');
         return uri;
     }
 };
@@ -49,9 +48,6 @@ export const uploadImageToCloudinary = async (uri, folder = 'general') => {
         data.append('upload_preset', uploadPreset);
         data.append('folder', `terangajob/${folder}`);
 
-        console.log('[Cloudinary] Envoi vers cloud:', cloudName);
-        console.log('[Cloudinary] Preset:', uploadPreset);
-
         const response = await fetch(
             `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
             {
@@ -67,7 +63,6 @@ export const uploadImageToCloudinary = async (uri, folder = 'general') => {
             return { success: false, error: `Cloudinary: ${result.error.message}` };
         }
 
-        console.log('[Cloudinary] Succès:', result.secure_url);
         return { success: true, url: result.secure_url };
     } catch (error) {
         console.error('[Cloudinary] Erreur :', error);
@@ -86,11 +81,8 @@ export const uploadImage = async (uri, storagePath, onProgress, useCloudinary = 
     }
 
     try {
-        console.log(`[Storage] Début upload vers : ${storagePath}`);
-
         // 1. Compresser l'image avant upload
         const compressedUri = await compressImage(uri);
-        console.log(`[Storage] Image compressée : ${compressedUri}`);
 
         // 2. Convertir l'URI locale en blob (méthode fetch plus moderne et fiable)
         let blob;
@@ -141,7 +133,6 @@ export const uploadImage = async (uri, storagePath, onProgress, useCloudinary = 
                 async () => {
                     try {
                         const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-                        console.log(`[Storage] Succès : ${downloadURL}`);
                         try { blob.close(); } catch (e) { }
                         resolve({ success: true, url: downloadURL });
                     } catch (urlError) {

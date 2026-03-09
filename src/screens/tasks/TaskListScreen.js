@@ -64,10 +64,12 @@ const TaskListScreen = ({ navigation }) => {
                     data={filtered}
                     keyExtractor={(item) => item.id}
                     renderItem={({ item }) => (
-                        <TaskCard
-                            task={item}
-                            onPress={() => navigation.navigate('TaskDetail', { taskId: item.id, task: item })}
-                        />
+                        <View style={{ paddingHorizontal: 16 }}>
+                            <TaskCard
+                                task={item}
+                                onPress={() => navigation.navigate('TaskDetail', { taskId: item.id, task: item })}
+                            />
+                        </View>
                     )}
                     refreshControl={
                         <RefreshControl
@@ -104,7 +106,7 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     title: { fontSize: 22, fontWeight: '800', color: colors.textPrimary },
     filterBtn: {
         width: 40, height: 40, borderRadius: 20,
-        backgroundColor: colors.white, borderWidth: 1, borderColor: colors.divider,
+        backgroundColor: colors.card, borderWidth: 1, borderColor: colors.divider,
         alignItems: 'center', justifyContent: 'center',
         shadowColor: colors.black, shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.1, shadowRadius: 2, elevation: 2,

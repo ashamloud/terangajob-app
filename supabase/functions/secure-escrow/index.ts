@@ -38,7 +38,7 @@ serve(async (req) => {
         const token = authHeader.replace("Bearer ", "")
         let callerUid: string;
         try {
-            const decodedToken = await admin.auth().verifyIdToken(token)
+            const decodedToken = await ((admin as any).auth()).verifyIdToken(token)
             callerUid = decodedToken.uid
         } catch (e) {
             return new Response(JSON.stringify({ error: `Invalid token: ${e.message}` }), { status: 401, headers: corsHeaders })
@@ -51,7 +51,7 @@ serve(async (req) => {
             case 'create_escrow': {
                 if (callerUid !== clientId) throw new Error('Action non autorisée')
 
-                const escrowId = await db.runTransaction(async (transaction) => {
+                const newEscrowId = await db.runTransaction(async (transaction) => {
                     const clientRef = db.collection('users').doc(clientId)
                     const clientSnap = await transaction.get(clientRef)
                     if (!clientSnap.exists) throw new Error('Client introuvable')
@@ -68,10 +68,23 @@ serve(async (req) => {
 
                     transaction.update(clientRef, { walletBalance: admin.firestore.FieldValue.increment(-amount) })
 
+                    // Enregistrer la transaction dans l'historique du client
+                    const txRef = db.collection('transactions').doc()
+                    transaction.set(txRef, {
+                        uid: clientId,
+                        amount: -amount,
+                        type: 'escrow_hold',
+                        status: 'completed',
+                        description: `Paiement bloqué pour une tâche`,
+                        escrowId: escrowRef.id,
+                        taskId: taskId || null,
+                        createdAt: admin.firestore.FieldValue.serverTimestamp()
+                    })
+
                     return escrowRef.id
                 })
 
-                return new Response(JSON.stringify({ success: true, escrowId }), {
+                return new Response(JSON.stringify({ success: true, escrowId: newEscrowId }), {
                     status: 200,
                     headers: { ...corsHeaders, 'Content-Type': 'application/json' }
                 })
@@ -97,6 +110,19 @@ serve(async (req) => {
                         walletBalance: admin.firestore.FieldValue.increment(netAmount)
                     })
                     transaction.update(escrowRef, { status: 'released', releasedAt: admin.firestore.FieldValue.serverTimestamp() })
+
+                    // Enregistrer la transaction pour le prestataire (crédit)
+                    const txProviderRef = db.collection('transactions').doc()
+                    transaction.set(txProviderRef, {
+                        uid: data.providerId,
+                        amount: netAmount,
+                        type: 'payment_received',
+                        status: 'completed',
+                        description: `Paiement reçu pour une tâche (commission ${Math.round(commission)} FCFA)`,
+                        escrowId: escrowId,
+                        taskId: data.taskId || null,
+                        createdAt: admin.firestore.FieldValue.serverTimestamp()
+                    })
                 })
                 return new Response(JSON.stringify({ success: true }), {
                     status: 200,
@@ -119,6 +145,19 @@ serve(async (req) => {
                         walletBalance: admin.firestore.FieldValue.increment(data.amount)
                     })
                     transaction.update(refundEscrowRef, { status: 'refunded', refundedAt: admin.firestore.FieldValue.serverTimestamp() })
+
+                    // Enregistrer la transaction de remboursement
+                    const txRefundRef = db.collection('transactions').doc()
+                    transaction.set(txRefundRef, {
+                        uid: data.clientId,
+                        amount: data.amount,
+                        type: 'refund',
+                        status: 'completed',
+                        description: `Remboursement suite à annulation de tâche`,
+                        escrowId: escrowId,
+                        taskId: data.taskId || null,
+                        createdAt: admin.firestore.FieldValue.serverTimestamp()
+                    })
                 })
                 return new Response(JSON.stringify({ success: true }), {
                     status: 200,

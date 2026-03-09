@@ -1,6 +1,6 @@
 // ===========================================
 // TaskCard.js — TerangaJob
-// Carte d'affichage d'une tâche — Design Premium
+// Carte d'affichage d'une tâche — Design élégant
 // ===========================================
 
 import React from 'react';
@@ -10,6 +10,8 @@ import { useNavigation } from '@react-navigation/native';
 import categories from '../constants/categories';
 import { useTheme } from '../contexts/ThemeContext';
 import Avatar from './ui/Avatar';
+
+const AnimatedTouchableOpacity = Animated.createAnimatedComponent(TouchableOpacity);
 
 const TaskCard = ({ task, onPress, onLongPress, style }) => {
     const navigation = useNavigation();
@@ -50,11 +52,33 @@ const TaskCard = ({ task, onPress, onLongPress, style }) => {
     const budgetText = formatBudget(task.budget, task.budgetType);
     const isNegotiable = task.budgetType === 'negotiable' || !task.budget;
 
+    const scale = React.useRef(new Animated.Value(1)).current;
+
+    const handlePressIn = () => {
+        Animated.spring(scale, {
+            toValue: 1.04, // Effet de Zoom vers l'extérieur
+            useNativeDriver: true,
+            speed: 30,     // Plus rapide
+            bounciness: 8, // Léger rebond
+        }).start();
+    };
+
+    const handlePressOut = () => {
+        Animated.spring(scale, {
+            toValue: 1,
+            friction: 5,
+            tension: 50,
+            useNativeDriver: true,
+        }).start();
+    };
+
     return (
-        <TouchableOpacity
-            style={[styles.card, style]}
+        <AnimatedTouchableOpacity
+            style={[styles.card, style, { transform: [{ scale }] }]}
             onPress={onPress}
             onLongPress={onLongPress}
+            onPressIn={handlePressIn}
+            onPressOut={handlePressOut}
             activeOpacity={0.85}
         >
             {/* Left accent bar */}
@@ -173,22 +197,24 @@ const TaskCard = ({ task, onPress, onLongPress, style }) => {
                     <Text style={styles.date}>{formatDate(task.createdAt)}</Text>
                 </View>
             </View>
-        </TouchableOpacity>
+        </AnimatedTouchableOpacity>
     );
 };
 
 const getStyles = (colors) => StyleSheet.create({
     card: {
         backgroundColor: colors.card,
-        borderRadius: 16,
+        borderRadius: 14,
         marginVertical: 6,
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.08,
-        shadowRadius: 12,
-        elevation: 4,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 3,
         flexDirection: 'row',
         overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: colors.divider,
     },
     accentBar: {
         width: 4,
@@ -291,10 +317,10 @@ const getStyles = (colors) => StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
-        backgroundColor: colors.primary + '08',
+        backgroundColor: colors.primaryLight + 'CC',
         paddingHorizontal: 10,
         paddingVertical: 7,
-        borderRadius: 10,
+        borderRadius: 8,
         marginBottom: 10,
         alignSelf: 'flex-start',
     },

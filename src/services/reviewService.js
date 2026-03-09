@@ -146,6 +146,6 @@ const updateUserRating = async (userId) => {
             totalReviews: snapshot.size,
         });
     } catch (error) {
-        console.log('Erreur mise à jour rating:', error);
+        console.error('Erreur mise à jour rating:', error);
     }
 };

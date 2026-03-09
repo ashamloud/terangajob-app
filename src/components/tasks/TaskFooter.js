@@ -22,7 +22,7 @@ const TaskFooter = ({
     // Visiteur: postuler
     if (!isOwner && !isAssigned && task.status === 'open') {
         return (
-            <View style={[styles.actions, { borderTopColor: colors.divider, backgroundColor: colors.white, paddingBottom: bottomPadding }]}>
+            <View style={[styles.actions, { borderTopColor: colors.divider, backgroundColor: colors.card, paddingBottom: bottomPadding }]}>
                 <TouchableOpacity
                     style={[styles.contactBtn, { borderColor: colors.primary, backgroundColor: colors.primarySurface }]}
                     onPress={onContact}
@@ -43,7 +43,7 @@ const TaskFooter = ({
     // Prestataire assigné: marquer comme "fait"
     if (isAssigned && !isOwner && (task.status === 'in_progress' || task.status === 'assigned')) {
         return (
-            <View style={[styles.actions, { borderTopColor: colors.divider, backgroundColor: colors.white, paddingBottom: bottomPadding }]}>
+            <View style={[styles.actions, { borderTopColor: colors.divider, backgroundColor: colors.card, paddingBottom: bottomPadding }]}>
                 <TouchableOpacity
                     style={[styles.contactBtn, { borderColor: colors.primary, backgroundColor: colors.primarySurface }]}
                     onPress={onContact}
@@ -65,7 +65,7 @@ const TaskFooter = ({
     // Owner: Terminer ou annuler
     if (isOwner && task.status !== 'completed' && task.status !== 'cancelled') {
         return (
-            <View style={[styles.actions, { borderTopColor: colors.divider, backgroundColor: colors.white, paddingBottom: bottomPadding }]}>
+            <View style={[styles.actions, { borderTopColor: colors.divider, backgroundColor: colors.card, paddingBottom: bottomPadding }]}>
                 {(task.status !== 'done' || (userData?.role === 'admin' || userData?.isAdmin)) && (
                     <TouchableOpacity
                         style={[styles.cancelBtn, { borderColor: colors.error + '40' }]}
@@ -81,7 +81,9 @@ const TaskFooter = ({
                         onPress={() => onStatusChange('completed')}
                     >
                         <MaterialCommunityIcons name="check-circle" size={20} color="#FFFFFF" />
-                        <Text style={styles.applyBtnText}>Terminer & Payer</Text>
+                        <Text style={styles.applyBtnText}>
+                            {task.status === 'done' ? 'Valider & Payer' : 'Terminer & Payer'}
+                        </Text>
                     </TouchableOpacity>
                 )}
             </View>

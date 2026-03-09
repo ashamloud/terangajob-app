@@ -20,7 +20,6 @@ Notifications.setNotificationHandler({
 export const registerForPushNotifications = async (uid) => {
     try {
         if (!Device.isDevice) {
-            console.log('[Push] Doit être un appareil physique pour les notifications');
             return { success: false, error: 'Must use physical device for push notifications' };
         }
 
@@ -33,7 +32,6 @@ export const registerForPushNotifications = async (uid) => {
         }
 
         if (finalStatus !== 'granted') {
-            console.log('[Push] Permission non accordée');
             return { success: false, error: 'Failed to get push token for push notification!' };
         }
 
@@ -46,8 +44,6 @@ export const registerForPushNotifications = async (uid) => {
         const token = (await Notifications.getExpoPushTokenAsync({
             projectId: projectId,
         })).data;
-
-        console.log('[Push] Token généré:', token);
 
         // Sauvegarder dans Firestore
         if (uid) {

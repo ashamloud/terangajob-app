@@ -32,7 +32,7 @@ serve(async (req) => {
         const token = authHeader.replace("Bearer ", "")
         let callerUid = "";
         try {
-            const decodedToken = await admin.auth().verifyIdToken(token)
+            const decodedToken = await ((admin as any).auth()).verifyIdToken(token)
             callerUid = decodedToken.uid
         } catch (jwtError) {
             console.error('[Firebase Admin] JWT Error:', jwtError);

@@ -8,6 +8,7 @@ import {
     signInWithEmailAndPassword,
     signOut,
     sendPasswordResetEmail,
+    sendEmailVerification,
     updateProfile,
     PhoneAuthProvider,
     GoogleAuthProvider,
@@ -33,10 +34,45 @@ import { updateClientInTasks, updateApplicantInApplications } from './taskServic
 import i18n from '../i18n';
 
 // ===========================================
+// VÉRIFICATION D'UNICITÉ INTERNE
+// ===========================================
+const checkUniqueField = async (field, value, excludeUid = null) => {
+    if (!value) return true; // Les champs vides ne sont pas bloqués ici
+    
+    try {
+        const q = query(
+            collection(db, 'users'),
+            where(field, '==', value)
+        );
+        const snapshot = await getDocs(q);
+        
+        if (snapshot.empty) return true;
+        
+        // S'il y a un résultat, vérifier que ce n'est pas le compte qu'on est en train de modifier
+        if (excludeUid && snapshot.docs.length === 1 && snapshot.docs[0].id === excludeUid) {
+            return true;
+        }
+        
+        return false;
+    } catch (error) {
+        console.error(`[authService] Erreur unicité ${field}:`, error);
+        return false; // Bloquer par sécurité en cas d'erreur de base de données
+    }
+};
+
+// ===========================================
 // INSCRIPTION PAR EMAIL
 // ===========================================
 export const registerWithEmail = async (email, password, userData) => {
     try {
+        // 0. Vérifier l'unicité du numéro de téléphone s'il est fourni
+        if (userData.telephone) {
+            const isPhoneUnique = await checkUniqueField('telephone', userData.telephone);
+            if (!isPhoneUnique) {
+                return { success: false, error: 'Ce numéro de téléphone est déjà associé à un autre compte.' };
+            }
+        }
+
         // 1. Créer le compte Firebase Auth
         const userCredential = await createUserWithEmailAndPassword(
             auth,
@@ -50,7 +86,10 @@ export const registerWithEmail = async (email, password, userData) => {
             displayName: `${userData.prenom} ${userData.nom}`,
         });
 
-        // 3. Créer le document utilisateur dans Firestore
+        // 3. Envoyer l'email de vérification
+        await sendEmailVerification(user);
+
+        // 4. Créer le document utilisateur dans Firestore
         const userDoc = {
             uid: user.uid,
             nom: userData.nom,
@@ -172,6 +211,14 @@ export const verifyOTP = async (verificationId, code) => {
 // ===========================================
 export const completeProfile = async (uid, userData) => {
     try {
+        // Optionnel : Si l'utilisateur a entré un nouvel email lors de cette étape, on pourrait vérifier son unicité ici
+        if (userData.email) {
+            const isEmailUnique = await checkUniqueField('email', userData.email, uid);
+            if (!isEmailUnique) {
+                return { success: false, error: 'Cet email est déjà utilisé par un autre compte.' };
+            }
+        }
+
         const userDoc = {
             uid: uid,
             nom: userData.nom,
@@ -255,6 +302,14 @@ export const getUserProfilePublic = async (uid) => {
 // ===========================================
 export const updateUserProfile = async (uid, data) => {
     try {
+        // Empêcher un utilisateur de prendre le numéro de quelqu'un d'autre
+        if (data.telephone) {
+            const isPhoneUnique = await checkUniqueField('telephone', data.telephone, uid);
+            if (!isPhoneUnique) {
+                return { success: false, error: 'Ce numéro de téléphone est déjà utilisé par un autre utilisateur.' };
+            }
+        }
+
         await updateDoc(doc(db, 'users', uid), {
             ...data,
             lastSeen: serverTimestamp(),
@@ -333,11 +388,20 @@ export const loginWithGoogle = async (idToken, accessToken = null) => {
             const [prenom, ...nomParts] = (user.displayName || 'Utilisateur').split(' ');
             const nom = nomParts.join(' ') || '';
 
+            // Si Google a fourni un téléphone, vérifier s'il est unique
+            let finalPhone = user.phoneNumber || '';
+            if (finalPhone) {
+                const isPhoneUnique = await checkUniqueField('telephone', finalPhone);
+                if (!isPhoneUnique) {
+                    finalPhone = ''; // Vider le numéro pour obliger l'utilisateur à en mettre un nouveau dans son profil
+                }
+            }
+
             const userDoc = {
                 uid: user.uid,
                 nom: nom,
                 prenom: prenom,
-                telephone: user.phoneNumber || '',
+                telephone: finalPhone,
                 email: user.email,
                 photoURL: user.photoURL || '',
                 region: '',
@@ -513,6 +577,30 @@ export const checkIfLiked = async (likerId, targetId) => {
         const likeSnap = await getDoc(doc(db, 'profileLikes', likeId));
         return { success: true, liked: likeSnap.exists() };
     } catch (error) {
+        return { success: false, error: error.message };
+    }
+};
+
+/**
+ * Supprime le compte utilisateur (Auth + Firestore)
+ */
+export const deleteAccount = async () => {
+    try {
+        const user = auth.currentUser;
+        if (!user) return { success: false, error: 'Utilisateur non connecté' };
+
+        // 1. Supprimer les données Firestore
+        await deleteDoc(doc(db, 'users', user.uid));
+
+        // 2. Supprimer l'entrée d'authentification
+        await user.delete();
+
+        return { success: true };
+    } catch (error) {
+        console.error('[authService] Error deleteAccount:', error);
+        if (error.code === 'auth/requires-recent-login') {
+            return { success: false, error: 'auth/requires-recent-login' };
+        }
         return { success: false, error: error.message };
     }
 };

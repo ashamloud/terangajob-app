@@ -22,6 +22,7 @@ import {
     Timestamp,
 } from 'firebase/firestore';
 import { db } from '../../firebaseConfig';
+import { notifyUser } from './notificationService';
 
 const CONVERSATIONS_COLLECTION = 'conversations';
 const MESSAGES_COLLECTION = 'messages';
@@ -140,6 +141,7 @@ export const getOrCreateConversation = async (uid1, uid2, taskId = null) => {
     }
 };
 
+
 // ===========================================
 // ENVOYER UN MESSAGE
 // ===========================================
@@ -154,21 +156,49 @@ export const sendMessage = async (conversationId, senderId, content, type = 'tex
             read: false,
         };
 
-        // Ajouter le message
+        // 1. Ajouter le message
         await addDoc(
             collection(db, CONVERSATIONS_COLLECTION, conversationId, MESSAGES_COLLECTION),
             message
         );
 
-        // Mettre à jour la conversation
-        await updateDoc(doc(db, CONVERSATIONS_COLLECTION, conversationId), {
-            lastMessage: type === 'text' ? content : '📷 Photo',
-            lastMessageAt: serverTimestamp(),
-            lastMessageBy: senderId,
-        });
+        // 2. Récupérer la conversation pour connaître le destinataire
+        const convSnap = await getDoc(doc(db, CONVERSATIONS_COLLECTION, conversationId));
+        if (convSnap.exists()) {
+            const convData = convSnap.data();
+            const recipientId = convData.participants.find(p => p !== senderId);
+
+            // 3. Mettre à jour la conversation
+            const updateData = {
+                lastMessage: type === 'text' ? content : '📷 Photo',
+                lastMessageAt: serverTimestamp(),
+                lastMessageBy: senderId,
+            };
+
+            // Incrémenter le compteur non lu pour le destinataire
+            if (recipientId) {
+                updateData[`unreadCount.${recipientId}`] = (convData.unreadCount?.[recipientId] || 0) + 1;
+            }
+
+            await updateDoc(doc(db, CONVERSATIONS_COLLECTION, conversationId), updateData);
+
+            // 4. Notifier le destinataire (Fire & Forget)
+            if (recipientId) {
+                // On n'attend pas le getDoc du senderName pour envoyer la notif, on utilise un titre générique 
+                // ou on le fait en parallèle pour la rapidité.
+                notifyUser(
+                    recipientId,
+                    'message',
+                    `Nouveau message`,
+                    type === 'text' ? content : 'Vous a envoyé une photo',
+                    { conversationId, senderId }
+                ).catch(err => console.error('[Message Notification Error]:', err));
+            }
+        }
 
         return { success: true };
     } catch (error) {
+        console.error('Erreur sendMessage:', error);
         return { success: false, error: error.message };
     }
 };

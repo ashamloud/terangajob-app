@@ -4,11 +4,81 @@
 // ===========================================
 
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, Easing } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { createStackNavigator } from '@react-navigation/stack';
+import { createStackNavigator, CardStyleInterpolators, TransitionPresets } from '@react-navigation/stack';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+// Transition de base (glissement simple sur le côté)
+const smoothSlideTransition = {
+    headerShown: false,
+    ...TransitionPresets.SlideFromRightIOS,
+    gestureEnabled: true,
+    gestureDirection: 'horizontal',
+    transitionSpec: {
+        open: {
+            animation: 'timing',
+            config: { duration: 250, easing: Easing.out(Easing.poly(4)) },
+        },
+        close: {
+            animation: 'timing',
+            config: { duration: 250, easing: Easing.in(Easing.poly(4)) },
+        },
+    },
+};
+
+// Transition Zoom (la page s'agrandit pour apparaître)
+const zoomTransition = {
+    headerShown: false,
+    gestureEnabled: true,
+    cardStyleInterpolator: ({ current }) => ({
+        cardStyle: {
+            opacity: current.progress.interpolate({
+                inputRange: [0, 0.5, 1],
+                outputRange: [0, 0.8, 1],
+            }),
+            transform: [
+                {
+                    scale: current.progress.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0.85, 1], // Zoom de 85% à 100%
+                        extrapolate: 'clamp',
+                    }),
+                },
+            ],
+        },
+    }),
+    transitionSpec: {
+        open: {
+            animation: 'timing',
+            config: { duration: 300, easing: Easing.out(Easing.poly(4)) },
+        },
+        close: {
+            animation: 'timing',
+            config: { duration: 250, easing: Easing.in(Easing.poly(4)) },
+        },
+    },
+};
+
+// Transition modale (slide depuis le bas)
+const modalTransition = {
+    headerShown: false,
+    gestureEnabled: true,
+    gestureDirection: 'vertical',
+    cardStyleInterpolator: CardStyleInterpolators.forModalPresentationIOS,
+    transitionSpec: {
+        open: {
+            animation: 'timing',
+            config: { duration: 320, easing: Easing.out(Easing.poly(4)) },
+        },
+        close: {
+            animation: 'timing',
+            config: { duration: 280, easing: Easing.in(Easing.poly(4)) },
+        },
+    },
+    cardOverlayEnabled: true,
+};
 
 // Screens
 import HomeScreen from '../screens/home/HomeScreen';
@@ -16,6 +86,8 @@ import SearchScreen from '../screens/search/SearchScreen';
 import CreateTaskScreen from '../screens/tasks/CreateTaskScreen';
 import ConversationsScreen from '../screens/messages/ConversationsScreen';
 import ChatScreen from '../screens/messages/ChatScreen';
+import useNotifications from '../hooks/useNotifications';
+import { useConversations } from '../hooks/useMessages';
 import ProfileScreen from '../screens/profile/ProfileScreen';
 import EditProfileScreen from '../screens/profile/EditProfileScreen';
 import VerificationScreen from '../screens/profile/VerificationScreen';
@@ -30,6 +102,8 @@ import ReportScreen from '../screens/report/ReportScreen';
 import ReferralScreen from '../screens/profile/ReferralScreen';
 import PublicProfileScreen from '../screens/profile/PublicProfileScreen';
 import InfoScreen from '../screens/profile/InfoScreen';
+import SettingsScreen from '../screens/profile/SettingsScreen';
+import DeleteAccountScreen from '../screens/profile/DeleteAccountScreen';
 
 import colors from '../constants/colors';
 import i18n from '../i18n';
@@ -42,32 +116,32 @@ const Stack = createStackNavigator();
 // ===========================================
 
 const HomeStack = () => (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={smoothSlideTransition}>
         <Stack.Screen name="HomeMain" component={HomeScreen} />
         <Stack.Screen name="TaskList" component={TaskListScreen} />
     </Stack.Navigator>
 );
 
 const SearchStack = () => (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={smoothSlideTransition}>
         <Stack.Screen name="SearchMain" component={SearchScreen} />
     </Stack.Navigator>
 );
 
 const CreateTaskStack = () => (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={smoothSlideTransition}>
         <Stack.Screen name="CreateTaskMain" component={CreateTaskScreen} />
     </Stack.Navigator>
 );
 
 const MessagesStack = () => (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={smoothSlideTransition}>
         <Stack.Screen name="Conversations" component={ConversationsScreen} />
     </Stack.Navigator>
 );
 
 const ProfileStack = () => (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={smoothSlideTransition}>
         <Stack.Screen name="ProfileMain" component={ProfileScreen} />
         <Stack.Screen name="EditProfile" component={EditProfileScreen} />
         <Stack.Screen name="Verification" component={VerificationScreen} />
@@ -76,6 +150,8 @@ const ProfileStack = () => (
         <Stack.Screen name="Withdraw" component={WithdrawScreen} />
         <Stack.Screen name="Referral" component={ReferralScreen} />
         <Stack.Screen name="Info" component={InfoScreen} />
+        <Stack.Screen name="Settings" component={SettingsScreen} />
+        <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} />
     </Stack.Navigator>
 );
 
@@ -91,6 +167,8 @@ import { useTheme } from '../contexts/ThemeContext';
 const MainTabs = () => {
     const { colors } = useTheme();
     const insets = useSafeAreaInsets();
+    const { unreadCount: unreadNotifs } = useNotifications();
+    const { unreadMessagesCount } = useConversations();
     const styles = getStyles(colors, insets);
 
     return (
@@ -145,12 +223,20 @@ const MainTabs = () => {
             <Tab.Screen
                 name="Messages"
                 component={MessagesStack}
-                options={{ tabBarLabel: i18n.t('messages.title') }}
+                options={{
+                    tabBarLabel: i18n.t('messages.title'),
+                    tabBarBadge: unreadMessagesCount > 0 ? unreadMessagesCount : null,
+                    tabBarBadgeStyle: { backgroundColor: colors.secondary, color: colors.textOnSecondary, fontSize: 10 }
+                }}
             />
             <Tab.Screen
                 name="Profile"
                 component={ProfileStack}
-                options={{ tabBarLabel: i18n.t('profile.title') }}
+                options={{
+                    tabBarLabel: i18n.t('profile.title'),
+                    tabBarBadge: unreadNotifs > 0 ? unreadNotifs : null,
+                    tabBarBadgeStyle: { backgroundColor: colors.accent || '#FF4D4D', color: '#FFF', fontSize: 10 }
+                }}
                 listeners={({ navigation }) => ({
                     tabPress: (e) => {
                         const state = navigation.getState();
@@ -168,13 +254,13 @@ const MainTabs = () => {
 };
 
 const MainNavigator = () => (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={smoothSlideTransition}>
         <Stack.Screen name="MainTabs" component={MainTabs} />
-        {/* Écrans globaux accessibles de partout sans erreur de navigation */}
-        <Stack.Screen name="Chat" component={ChatScreen} />
-        <Stack.Screen name="TaskDetail" component={TaskDetailScreen} />
+        {/* Écrans globaux accessibles de partout */}
+        <Stack.Screen name="Chat" component={ChatScreen} options={modalTransition} />
+        <Stack.Screen name="TaskDetail" component={TaskDetailScreen} options={zoomTransition} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} />
-        <Stack.Screen name="Report" component={ReportScreen} />
+        <Stack.Screen name="Report" component={ReportScreen} options={modalTransition} />
         <Stack.Screen name="MyTasks" component={MyTasksScreen} />
         <Stack.Screen name="PublicProfile" component={PublicProfileScreen} />
     </Stack.Navigator>
@@ -185,32 +271,32 @@ const getStyles = (colors, insets) => StyleSheet.create({
         backgroundColor: colors.white,
         borderTopWidth: 1,
         borderTopColor: colors.divider,
-        height: 70 + (insets.bottom > 0 ? insets.bottom : 10),
-        paddingBottom: Math.max(insets.bottom, 12),
-        paddingTop: 8,
+        height: 64 + (insets.bottom > 0 ? insets.bottom : 8),
+        paddingBottom: Math.max(insets.bottom, 8),
+        paddingTop: 6,
         shadowColor: colors.black,
-        shadowOffset: { width: 0, height: -2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 8,
-        elevation: 10,
+        shadowOffset: { width: 0, height: -1 },
+        shadowOpacity: 0.04,
+        shadowRadius: 4,
+        elevation: 3,
     },
     tabLabel: {
-        fontSize: 11,
+        fontSize: 10,
         fontWeight: '600',
     },
     createButton: {
-        width: 56,
-        height: 56,
-        borderRadius: 28,
+        width: 50,
+        height: 50,
+        borderRadius: 25,
         backgroundColor: colors.primary,
         alignItems: 'center',
         justifyContent: 'center',
-        marginBottom: 20,
+        marginBottom: 16,
         shadowColor: colors.primary,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
-        elevation: 8,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.2,
+        shadowRadius: 6,
+        elevation: 4,
     },
 });
 

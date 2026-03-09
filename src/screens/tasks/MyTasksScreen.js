@@ -19,15 +19,17 @@ import { updateTaskStatus, deleteTask as deleteTaskService } from '../../service
 import i18n from '../../i18n';
 
 const TABS = [
+    { id: 'ongoing', label: 'En cours' },
     { id: 'mine', label: 'Mes publications' },
     { id: 'assigned', label: 'Missions acceptées' },
 ];
 
-const MyTasksScreen = ({ navigation }) => {
-    const [activeTab, setActiveTab] = useState('mine');
+const MyTasksScreen = ({ route, navigation }) => {
+    const { initialTab = 'ongoing' } = route.params || {};
+    const [activeTab, setActiveTab] = useState(initialTab);
     const { colors, isDark } = useTheme(); // On récupère les couleurs du thème actuel
     const insets = useSafeAreaInsets();
-    const { tasks, loading, refreshing, refresh } = useTasks(activeTab);
+    const { tasks, loading, refreshing, refresh, archive } = useTasks(activeTab);
 
     // On génère les styles dynamiquement
     const styles = getStyles(colors, insets);
@@ -38,9 +40,6 @@ const MyTasksScreen = ({ navigation }) => {
         const timeB = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(b.createdAt || 0);
         return timeB - timeA;
     });
-
-    // Gérer les options d'une tâche
-    const { archive } = useTasks(activeTab);
 
     const handleTaskOptions = (task) => {
         const isFinished = task.status === 'completed' || task.status === 'cancelled';
@@ -174,11 +173,13 @@ const MyTasksScreen = ({ navigation }) => {
                     data={sortedTasks}
                     keyExtractor={(item) => item.id}
                     renderItem={({ item }) => (
-                        <TaskCard
-                            task={item}
-                            onPress={() => navigation.navigate('TaskDetail', { taskId: item.id, task: item })}
-                            onLongPress={() => handleTaskOptions(item)}
-                        />
+                        <View style={{ paddingHorizontal: 16 }}>
+                            <TaskCard
+                                task={item}
+                                onPress={() => navigation.navigate('TaskDetail', { taskId: item.id, task: item })}
+                                onLongPress={() => handleTaskOptions(item)}
+                            />
+                        </View>
                     )}
                     refreshControl={
                         <RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[colors.primary]} />
@@ -190,7 +191,8 @@ const MyTasksScreen = ({ navigation }) => {
                                 size={64} color={colors.textLight}
                             />
                             <Text style={styles.emptyText}>
-                                {activeTab === 'mine' ? 'Aucune tâche publiée' : 'Aucune mission acceptée'}
+                                {activeTab === 'ongoing' ? 'Aucune tâche en cours' :
+                                    activeTab === 'mine' ? 'Aucune tâche publiée' : 'Aucune mission acceptée'}
                             </Text>
                             {activeTab === 'mine' && (
                                 <TouchableOpacity
@@ -218,7 +220,7 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     },
     backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
     title: { fontSize: 22, fontWeight: '800', color: colors.textPrimary },
-    tabs: { flexDirection: 'row', backgroundColor: colors.white, marginBottom: 8 },
+    tabs: { flexDirection: 'row', backgroundColor: colors.card, marginBottom: 8 },
     tab: { flex: 1, paddingVertical: 14, alignItems: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
     tabActive: { borderBottomColor: colors.primary },
     tabLabel: { fontSize: 14, fontWeight: '600', color: colors.textLight },

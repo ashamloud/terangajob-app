@@ -17,6 +17,7 @@ import {
     serverTimestamp,
     increment,
     runTransaction,
+    onSnapshot
 } from 'firebase/firestore';
 import { db, auth, supabaseConfig } from '../../firebaseConfig';
 import { notifyUser } from './notificationService';
@@ -41,6 +42,47 @@ export const getWalletBalance = async (uid) => {
     } catch (error) {
         return { success: false, error: error.message };
     }
+};
+
+export const subscribeToWallet = (uid, onUpdate, onError) => {
+    return onSnapshot(doc(db, 'users', uid), (snapshot) => {
+        if (snapshot.exists()) {
+            onUpdate(snapshot.data().walletBalance || 0);
+        }
+    }, onError);
+};
+
+export const subscribeToTransactions = (uid, onUpdate, onError, limitCount = 20) => {
+    const q = query(
+        collection(db, TRANSACTIONS_COLLECTION),
+        where('uid', '==', uid),
+        orderBy('createdAt', 'desc'),
+        limit(limitCount)
+    );
+
+    return onSnapshot(q, (snapshot) => {
+        const transactions = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+        onUpdate(transactions);
+    }, (error) => {
+        // Fallback sans orderBy si l'index manque
+        if (error.code === 'failed-precondition') {
+            const qFallback = query(
+                collection(db, TRANSACTIONS_COLLECTION),
+                where('uid', '==', uid),
+                limit(limitCount)
+            );
+            return onSnapshot(qFallback, (sn) => {
+                const txs = sn.docs.map(d => ({ id: d.id, ...d.data() }));
+                txs.sort((a, b) => {
+                    const dA = a.createdAt?.toDate ? a.createdAt.toDate() : new Date(0);
+                    const dB = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(0);
+                    return dB - dA;
+                });
+                onUpdate(txs);
+            }, onError);
+        }
+        onError(error);
+    });
 };
 
 // ===========================================
@@ -68,7 +110,6 @@ export const rechargeWallet = async (uid, amount, method, receiptUrl) => {
             });
 
             const rawText = await response.text();
-            console.log('[DEBUG rechargeWallet raw response]', rawText);
             let result = {};
             try { result = JSON.parse(rawText); } catch (e) { }
 
@@ -134,7 +175,6 @@ export const createEscrow = async (clientId, providerId, taskId, amount) => {
         });
 
         const rawText = await response.text();
-        console.log('[DEBUG createEscrow raw response]', rawText);
         let result = {};
         try { result = JSON.parse(rawText); } catch (e) { }
 
@@ -315,8 +355,6 @@ export const requestWithdrawal = async (uid, amount, method, phoneNumber) => {
 
 export const getTransactionHistory = async (uid, limitCount = 50) => {
     try {
-        console.log('[Payment] Fetching history for:', uid);
-
         let snapshot;
         try {
             // Tentative avec orderBy (nécessite un index composite)

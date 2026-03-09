@@ -43,7 +43,7 @@ const TaskNegotiateModal = ({
                 >
                     <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
                         <View style={[styles.modalContent, {
-                            backgroundColor: colors.white,
+                            backgroundColor: colors.card,
                             paddingBottom: Math.max(insets.bottom, 24) + 12
                         }]}>
                             <View style={styles.header}>

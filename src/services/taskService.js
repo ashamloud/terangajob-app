@@ -22,7 +22,7 @@ import {
     Timestamp,
     arrayUnion,
 } from 'firebase/firestore';
-import { db, supabaseConfig } from '../../firebaseConfig';
+import { db, auth, supabaseConfig } from '../../firebaseConfig';
 import { createEscrow, releaseEscrow, refundEscrow, createMultiEscrow, releaseMultiEscrows } from './paymentService';
 import { notifyUser } from './notificationService';
 
@@ -242,6 +242,20 @@ export const getMyTasks = async (uid) => {
     }
 };
 
+export const subscribeToMyTasks = (uid, onUpdate, onError) => {
+    const q = query(
+        collection(db, TASKS_COLLECTION),
+        where('clientId', '==', uid)
+    );
+
+    return onSnapshot(q, (snapshot) => {
+        const tasks = snapshot.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .filter(t => !(t.archivedBy || []).includes(uid));
+        onUpdate(tasks);
+    }, onError);
+};
+
 // ===========================================
 // TÂCHES ACCEPTÉES (assignées à moi) - Non archivées
 // ===========================================
@@ -276,6 +290,39 @@ export const getAssignedTasks = async (uid) => {
     } catch (error) {
         return { success: false, error: error.message };
     }
+};
+
+export const subscribeToAssignedTasks = (uid, onUpdate, onError) => {
+    const q1 = query(collection(db, TASKS_COLLECTION), where('assignedTo', '==', uid));
+    const q2 = query(collection(db, TASKS_COLLECTION), where('assignedProviders', 'array-contains', uid));
+
+    let tasks1 = [];
+    let tasks2 = [];
+
+    const handleUpdate = () => {
+        const taskMap = {};
+        [...tasks1, ...tasks2].forEach(t => {
+            if (!(t.archivedBy || []).includes(uid)) {
+                taskMap[t.id] = t;
+            }
+        });
+        onUpdate(Object.values(taskMap));
+    };
+
+    const unsub1 = onSnapshot(q1, (sn) => {
+        tasks1 = sn.docs.map(d => ({ id: d.id, ...d.data() }));
+        handleUpdate();
+    }, onError);
+
+    const unsub2 = onSnapshot(q2, (sn) => {
+        tasks2 = sn.docs.map(d => ({ id: d.id, ...d.data() }));
+        handleUpdate();
+    }, onError);
+
+    return () => {
+        unsub1();
+        unsub2();
+    };
 };
 
 // ===========================================
@@ -318,10 +365,17 @@ export const updateTaskStatus = async (taskId, status, isAdmin = false) => {
         if (!taskSnap.exists()) return { success: false, error: 'Tâche non trouvée' };
 
         const taskData = taskSnap.data();
+        const user = auth.currentUser; // On récupère l'utilisateur actuel pour vérifier l'identité
 
-        // Vérifier que le statut est final (seul owner peut annuler ou terminer)
+        // Vérifier que le statut par défaut est final (seul owner peut annuler ou terminer)
         if (status !== 'cancelled' && status !== 'completed') {
             return { success: false, error: 'Vous ne pouvez que annuler ou terminer une tâche.' };
+        }
+
+        // --- SÉCURITÉ ---
+        // Seul le client ou l'admin peut passer à 'completed' (validation paiement)
+        if (status === 'completed' && taskData.clientId !== user?.uid && !isAdmin) {
+            return { success: false, error: 'Seul l\'auteur de la tâche peut valider le travail et libérer le paiement.' };
         }
 
         // Restriction d'annulation si "done" (sauf pour l'admin)
@@ -492,9 +546,13 @@ export const applyToTask = async (taskId, applicantId, message = '') => {
             return { success: false, error: 'Vous avez déjà postulé à cette tâche.' };
         }
 
-        // 3. Récupérer les infos fraîches de l'habitué (applicant) pour la dénormalisation
+        // 3. Récupérer les infos fraîches de l'habitué (applicant) et de la tâche (author)
         const userSnap = await getDoc(doc(db, 'users', applicantId));
         const userData = userSnap.exists() ? userSnap.data() : {};
+
+        const taskSnap = await getDoc(doc(db, TASKS_COLLECTION, taskId));
+        if (!taskSnap.exists()) return { success: false, error: 'Tâche non trouvée' };
+        const taskData = taskSnap.data();
 
         // 4. Créer la candidature
         await addDoc(collection(db, APPLICATIONS_COLLECTION), {
@@ -513,15 +571,57 @@ export const applyToTask = async (taskId, applicantId, message = '') => {
             createdAt: serverTimestamp(),
         });
 
-        // Incrémenter le compteur
+        // 5. Mettre à jour la tâche (compteur)
         await updateDoc(doc(db, TASKS_COLLECTION, taskId), {
-            applicantsCount: increment(1),
+            applicantsCount: (taskData.applicantsCount || 0) + 1,
         });
+
+        // 6. Notifier l'auteur de la tâche
+        if (taskData.clientId) {
+            notifyUser(
+                taskData.clientId,
+                'task',
+                'Nouveau candidat ! 👤',
+                `Quelqu'un a postulé à votre tâche : "${taskData.title}"`,
+                { taskId }
+            ).catch(err => console.error('[Task Application Notification Error]:', err));
+        }
 
         return { success: true };
     } catch (error) {
         return { success: false, error: error.message };
     }
+};
+
+// ===========================================
+// ÉCOUTER LES CANDIDATURES D'UNE TÂCHE EN TEMPS RÉEL
+// ===========================================
+export const subscribeToApplications = (taskId, onUpdate, onError) => {
+    const q = query(
+        collection(db, APPLICATIONS_COLLECTION),
+        where('taskId', '==', taskId),
+        orderBy('createdAt', 'desc')
+    );
+
+    return onSnapshot(q, (snapshot) => {
+        const applications = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        onUpdate(applications);
+    }, (error) => {
+        console.warn('[Applications] onSnapshot with orderBy failed, trying fallback:', error.message);
+        const qFallback = query(
+            collection(db, APPLICATIONS_COLLECTION),
+            where('taskId', '==', taskId)
+        );
+        return onSnapshot(qFallback, (snapshot2) => {
+            const applications = snapshot2.docs.map((d) => ({ id: d.id, ...d.data() }));
+            applications.sort((a, b) => {
+                const dateA = a.createdAt?.toDate ? a.createdAt.toDate() : new Date(0);
+                const dateB = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(0);
+                return dateB - dateA;
+            });
+            onUpdate(applications);
+        }, onError);
+    });
 };
 
 // ===========================================

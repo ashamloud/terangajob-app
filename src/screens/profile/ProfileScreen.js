@@ -19,6 +19,8 @@ import Avatar from '../../components/ui/Avatar';
 import Rating from '../../components/ui/Rating';
 import Badge from '../../components/ui/Badge';
 import i18n from '../../i18n';
+import { notifyUser } from '../../services/notificationService';
+import { registerForPushNotifications } from '../../services/pushService';
 
 // ===========================================
 // ÉCRAN PROFIL PRINCIPAL
@@ -155,8 +157,46 @@ const ProfileScreen = ({ route, navigation }) => {
     const handleLogout = () => {
         Alert.alert('Déconnexion', 'Voulez-vous vous déconnecter ?', [
             { text: 'Annuler', style: 'cancel' },
-            { text: 'Déconnexion', style: 'destructive', onPress: logout },
+            { text: 'Déconnexion', style: 'destructive', onPress: handleLogoutConfirmed },
         ]);
+    };
+
+    const handleLogoutConfirmed = async () => {
+        await logout();
+    };
+
+    const handleTestNotification = async () => {
+        if (!user?.uid) return;
+        setLoading(true);
+        try {
+            await notifyUser(
+                user.uid,
+                'system',
+                'Test de Notification 🔔',
+                'Ceci est un test pour vérifier si vos notifications fonctionnent correctement.',
+                { type: 'test' }
+            );
+            Alert.alert('Succès', 'Une notification de test a été envoyée. Si vous ne la recevez pas, vérifiez les paramètres de votre téléphone.');
+        } catch (error) {
+            Alert.alert('Erreur', 'Impossible d\'envoyer la notification de test.');
+        }
+        setLoading(false);
+    };
+
+    const handleRefreshToken = async () => {
+        if (!user?.uid) return;
+        setLoading(true);
+        try {
+            const result = await registerForPushNotifications(user.uid);
+            if (result.success) {
+                Alert.alert('Succès', 'Votre jeton de notification a été mis à jour.');
+            } else {
+                Alert.alert('Info', 'La récupération du jeton a échoué (Simulator ? Permissions refusées ?)');
+            }
+        } catch (error) {
+            Alert.alert('Erreur', error.message);
+        }
+        setLoading(false);
     };
 
     if (loading) {
@@ -344,94 +384,56 @@ const ProfileScreen = ({ route, navigation }) => {
                     )}
                 </View>
 
-                {/* ===== MENU MON COMPTE (propre profil) ===== */}
+                {/* ===== ACTIONS RAPIDES (propre profil) ===== */}
                 {isOwnProfile && (
                     <View style={styles.menuSection}>
-                        <Text style={styles.menuSectionTitle}>MON COMPTE</Text>
+                        <Text style={styles.menuSectionTitle}>ACTIVITÉ</Text>
                         <ProfileMenuItem
-                            icon="account-edit"
-                            label="Modifier le profil"
-                            onPress={() => navigation.navigate('EditProfile')}
+                            icon="clock-fast"
+                            label="Tâches en cours"
+                            onPress={() => navigation.navigate('MyTasks', { initialTab: 'ongoing' })}
+                            badge={profile.ongoingTasksCount > 0 ? profile.ongoingTasksCount : null}
                         />
                         <ProfileMenuItem
                             icon="clipboard-list-outline"
-                            label="Mes tâches"
-                            onPress={() => navigation.navigate('MyTasks')}
+                            label="Historique des tâches"
+                            onPress={() => navigation.navigate('MyTasks', { initialTab: 'mine' })}
                         />
                         <ProfileMenuItem
-                            icon="shield-check"
-                            label="Vérification d'identité"
-                            onPress={() => navigation.navigate('Verification')}
-                            badge={!profile.isVerified ? 'À vérifier' : null}
-                            value={profile.isVerified ? 'Vérifié ✓' : null}
-                        />
-                        <ProfileMenuItem
-                            icon="wallet"
+                            icon="wallet-outline"
                             label="Mon portefeuille"
                             onPress={() => navigation.navigate('Wallet')}
                             value={`${(profile.walletBalance || 0).toLocaleString()} F`}
                         />
                         <ProfileMenuItem
-                            icon="bell-outline"
-                            label="Notifications"
-                            onPress={() => navigation.navigate('Notifications')}
-                        />
-                        <ProfileMenuItem
-                            icon="gift-outline"
-                            label={i18n.t('profile.referral')}
-                            onPress={() => navigation.navigate('Referral')}
-                        />
-                        <ProfileMenuItem
-                            icon={isDark ? 'weather-sunny' : 'weather-night'}
-                            label={isDark ? 'Mode clair' : 'Mode sombre'}
-                            onPress={toggleTheme}
+                            icon="cog-outline"
+                            label="Paramètres & Compte"
+                            onPress={() => navigation.navigate('Settings')}
                         />
                     </View>
                 )}
 
-                {/* ===== INFORMATIONS ===== */}
-                {isOwnProfile && (
+                {/* ===== DIAGNOSTIC (Debug only) ===== */}
+                {isOwnProfile && user?.email === 'ashamloud@gmail.com' && (
                     <View style={styles.menuSection}>
-                        <Text style={styles.menuSectionTitle}>INFORMATIONS</Text>
-                        <ProfileMenuItem
-                            icon="lightbulb-on-outline"
-                            label="Comment ça marche"
-                            onPress={() => navigation.navigate('Info', { type: 'howto' })}
-                        />
-                        <ProfileMenuItem
-                            icon="information-outline"
-                            label="À propos de TerangaJob"
-                            onPress={() => navigation.navigate('Info', { type: 'about' })}
-                        />
-                        <ProfileMenuItem
-                            icon="file-document-outline"
-                            label="Conditions d'utilisation"
-                            onPress={() => navigation.navigate('Info', { type: 'terms' })}
-                        />
-                        <ProfileMenuItem
-                            icon="shield-lock-outline"
-                            label="Politique de confidentialité"
-                            onPress={() => navigation.navigate('Info', { type: 'privacy' })}
-                        />
-                        <ProfileMenuItem
-                            icon="help-circle-outline"
-                            label="Centre d'aide"
-                            onPress={() => navigation.navigate('Info', { type: 'help' })}
-                        />
-                        <ProfileMenuItem
-                            icon="heart-outline"
-                            label="Nous soutenir 💚"
-                            onPress={() => navigation.navigate('Info', { type: 'donate' })}
-                        />
+                        <Text style={styles.menuSectionTitle}>DIAGNOSTIC NOTIFICATIONS</Text>
+                        <View style={styles.debugCard}>
+                            <Text style={styles.debugText}>
+                                État du token : {profile.pushToken ? '✅ Enregistré' : '❌ Manquant'}
+                            </Text>
+                            <View style={styles.debugActions}>
+                                <TouchableOpacity style={styles.debugBtn} onPress={handleTestNotification}>
+                                    <Text style={styles.debugBtnText}>Tester</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    style={[styles.debugBtn, { backgroundColor: colors.surface }]}
+                                    onPress={handleRefreshToken}
+                                >
+                                    <Text style={[styles.debugBtnText, { color: colors.textPrimary }]}>Rafraîchir Token</Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
                     </View>
-                )}
-
-                {/* ===== BOUTON DÉCONNEXION ===== */}
-                {isOwnProfile && (
-                    <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
-                        <MaterialCommunityIcons name="logout" size={20} color={colors.error} />
-                        <Text style={styles.logoutText}>Déconnexion</Text>
-                    </TouchableOpacity>
                 )}
 
                 {/* ===== CONTACT (profil externe) ===== */}
@@ -475,25 +477,16 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
-    // Profile Header Redesigned
+    // Profile Header
     profileHeader: {
-        backgroundColor: colors.white,
+        backgroundColor: colors.background,
         paddingBottom: 20,
-        borderBottomLeftRadius: 30,
-        borderBottomRightRadius: 30,
-        shadowColor: colors.primary,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.08,
-        shadowRadius: 12,
-        elevation: 5,
-        marginBottom: 12,
+        marginBottom: 8,
     },
     coverBanner: {
         backgroundColor: colors.primary,
-        height: 140,
+        height: 100,
         width: '100%',
-        borderBottomLeftRadius: 20,
-        borderBottomRightRadius: 20,
         paddingTop: Math.max(insets.top, 10),
     },
     navbar: {
@@ -503,27 +496,22 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     navBtnWrapper: { padding: 4 },
     navBtnOverlay: {
         width: 38, height: 38, borderRadius: 19,
-        backgroundColor: 'rgba(255,255,255,0.25)',
+        backgroundColor: 'rgba(255,255,255,0.2)',
         alignItems: 'center', justifyContent: 'center',
     },
     avatarContainer: {
         alignItems: 'center',
-        marginTop: -55, // Negative margin to overlap the cover banner
+        marginTop: -50,
     },
     avatarWrapperWithShadow: {
         position: 'relative',
         borderRadius: 50,
-        backgroundColor: colors.white, // Border effect
+        backgroundColor: colors.background,
         padding: 4,
-        shadowColor: colors.black,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.1,
-        shadowRadius: 8,
-        elevation: 6,
     },
     verifiedBadgeLarge: {
         position: 'absolute', bottom: 0, right: 0,
-        backgroundColor: colors.white, borderRadius: 16, padding: 2,
+        backgroundColor: colors.background, borderRadius: 16, padding: 2,
     },
     infoSection: {
         alignItems: 'center', paddingHorizontal: 20, paddingTop: 12,
@@ -533,7 +521,7 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     reviewCount: { fontSize: 13, color: colors.textSecondary },
     roleTag: {
         flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12,
-        backgroundColor: colors.surface, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16,
+        backgroundColor: colors.surface, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20,
     },
     roleText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
     metaRow: {
@@ -552,14 +540,13 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
 
     // Stats
     statsCard: {
-        flexDirection: 'row', backgroundColor: colors.white,
-        paddingVertical: 18, marginHorizontal: 16,
+        flexDirection: 'row', backgroundColor: colors.background,
+        paddingVertical: 16, marginHorizontal: 16,
         borderRadius: 16,
-        shadowColor: colors.black, shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.06, shadowRadius: 8, elevation: 3,
+        borderWidth: 1, borderColor: colors.divider,
         marginBottom: 8,
     },
-    statBox: { flex: 1, alignItems: 'center', gap: 6 },
+    statBox: { flex: 1, alignItems: 'center', gap: 5 },
     statIconBg: {
         width: 36, height: 36, borderRadius: 18,
         alignItems: 'center', justifyContent: 'center',
@@ -570,7 +557,7 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
 
     // Cards
     card: {
-        backgroundColor: colors.white, marginTop: 8,
+        backgroundColor: colors.background, marginTop: 8,
         paddingHorizontal: 16, paddingVertical: 18,
     },
     sectionHeader: {
@@ -614,10 +601,11 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     emptyText: { fontSize: 14, color: colors.textLight },
 
     // Menu
-    menuSection: { backgroundColor: colors.white, marginTop: 12 },
+    menuSection: { backgroundColor: colors.card, marginTop: 8 },
     menuSectionTitle: {
-        fontSize: 12, fontWeight: '800', color: colors.textSecondary,
-        letterSpacing: 1, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 10,
+        fontSize: 12, fontWeight: '700', color: colors.textLight,
+        letterSpacing: 0.5, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 10,
+        textTransform: 'uppercase',
     },
     menuItem: {
         flexDirection: 'row', alignItems: 'center', gap: 14,
@@ -625,11 +613,11 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
         borderBottomWidth: 1, borderBottomColor: colors.divider,
     },
     menuIconBg: {
-        width: 36, height: 36, borderRadius: 10,
+        width: 38, height: 38, borderRadius: 12,
         backgroundColor: colors.primarySurface,
         alignItems: 'center', justifyContent: 'center',
     },
-    menuLabel: { flex: 1, fontSize: 14, color: colors.textPrimary },
+    menuLabel: { flex: 1, fontSize: 14, fontWeight: '500', color: colors.textPrimary },
     menuValue: { fontSize: 13, color: colors.textSecondary, fontWeight: '500' },
 
     // Logout
@@ -637,8 +625,7 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
         flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
         gap: 8, marginTop: 16, marginHorizontal: 16,
         paddingVertical: 14, borderRadius: 14,
-        borderWidth: 1.5, borderColor: colors.error + '40',
-        backgroundColor: colors.error + '08',
+        borderWidth: 1, borderColor: colors.error + '30',
     },
     logoutText: { fontSize: 15, fontWeight: '700', color: colors.error },
 
@@ -647,17 +634,27 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     contactBtn: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
         gap: 8, backgroundColor: colors.primary, paddingVertical: 16,
-        borderRadius: 14, shadowColor: colors.primary, shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.2, shadowRadius: 8, elevation: 4,
+        borderRadius: 28,
     },
     contactBtnText: { fontSize: 16, fontWeight: '700', color: '#FFFFFF' },
     reportBtn: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-        gap: 6, marginTop: 10, paddingVertical: 12, borderRadius: 12,
-        borderWidth: 1.5, borderColor: colors.error + '30',
-        backgroundColor: colors.urgentBackground,
+        gap: 6, marginTop: 10, paddingVertical: 12, borderRadius: 14,
+        borderWidth: 1, borderColor: colors.error + '20',
     },
     reportBtnText: { fontSize: 14, fontWeight: '600', color: colors.error },
+
+    // Debug Notification
+    debugCard: {
+        paddingHorizontal: 20, paddingBottom: 20, gap: 12,
+    },
+    debugText: { fontSize: 13, color: colors.textSecondary },
+    debugActions: { flexDirection: 'row', gap: 10 },
+    debugBtn: {
+        flex: 1, backgroundColor: colors.primary, paddingVertical: 10,
+        borderRadius: 14, alignItems: 'center',
+    },
+    debugBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
 });
 
 export default ProfileScreen;

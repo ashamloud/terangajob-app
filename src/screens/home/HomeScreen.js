@@ -1,9 +1,9 @@
 // ===========================================
 // HomeScreen — TerangaJob
-// Écran d'accueil avec tâches réelles Firestore
+// Écran d'accueil
 // ===========================================
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     View,
     Text,
@@ -20,74 +20,81 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import Button from '../../components/ui/Button';
-import Badge from '../../components/ui/Badge';
 import Avatar from '../../components/ui/Avatar';
 import TaskCard from '../../components/TaskCard';
+import useNotifications from '../../hooks/useNotifications';
+import { subscribeToTasks } from '../../services/taskService';
+import { cacheGet, cacheSet, CACHE_KEYS } from '../../services/cacheService';
 
 import categories from '../../constants/categories';
 import i18n from '../../i18n';
-import { changeLanguage, getCurrentLanguage } from '../../i18n';
-import { getAvailableTasks } from '../../services/taskService';
-import { getUnreadCount } from '../../services/notificationService';
+import { getCurrentLanguage } from '../../i18n';
 
 const HomeScreen = ({ navigation }) => {
     const { userData, logout } = useAuth();
-    const { colors, isDark } = useTheme(); // Récupération du thème actuel
+    const { colors, isDark } = useTheme();
     const insets = useSafeAreaInsets();
     const [tasks, setTasks] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
-    const [unreadNotifs, setUnreadNotifs] = useState(0);
+    const { unreadCount: unreadNotifs } = useNotifications();
 
-    // On génère les styles dynamiquement
     const styles = getStyles(colors, insets);
 
-    // Charger les tâches
-    const loadTasks = useCallback(async () => {
-        try {
-            const result = await getAvailableTasks({ limit: 10 });
-            if (result.success) setTasks(result.tasks);
-        } catch (e) {
-            console.log('Erreur chargement tâches:', e);
-        }
-        setLoading(false);
-    }, []);
-
-    // Charger le compteur de notifications
-    const loadNotifCount = useCallback(async () => {
-        if (userData?.uid) {
-            const result = await getUnreadCount(userData.uid);
-            if (result.success) setUnreadNotifs(result.count);
-        }
-    }, [userData?.uid]);
-
     useEffect(() => {
-        loadTasks();
-        loadNotifCount();
-    }, [loadTasks, loadNotifCount]);
+        // 1. Charger immédiatement depuis le cache (stale-while-revalidate)
+        const loadCached = async () => {
+            const cached = await cacheGet(CACHE_KEYS.HOME_TASKS, true);
+            if (cached && cached.length > 0) {
+                setTasks(cached);
+                setLoading(false); // Affichage instantané
+            }
+        };
+        loadCached();
+
+        // 2. Souscrire aux données live Firestore
+        const unsubscribe = subscribeToTasks({ limit: 10 }, (updatedTasks) => {
+            setTasks(updatedTasks);
+            setLoading(false);
+            setRefreshing(false);
+            // Sauvegarder en cache pour la prochaine ouverture
+            const serializable = updatedTasks.map(t => ({
+                ...t,
+                createdAt: t.createdAt?.toDate ? t.createdAt.toDate().toISOString() : t.createdAt,
+                updatedAt: t.updatedAt?.toDate ? t.updatedAt.toDate().toISOString() : t.updatedAt,
+            }));
+            cacheSet(CACHE_KEYS.HOME_TASKS, serializable, 60);
+        }, (err) => {
+            console.error('[HomeScreen] Error subscribeToTasks:', err);
+            setLoading(false);
+            setRefreshing(false);
+        });
+
+        return () => unsubscribe();
+    }, []);
 
     const onRefresh = async () => {
         setRefreshing(true);
-        await Promise.all([loadTasks(), loadNotifCount()]);
-        setRefreshing(false);
-    };
-
-    const handleLanguageToggle = async () => {
-        const currentLang = getCurrentLanguage();
-        const newLang = currentLang === 'fr' ? 'wo' : 'fr';
-        await changeLanguage(newLang);
-        navigation.reset({ index: 0, routes: [{ name: 'HomeMain' }] });
+        setTimeout(() => setRefreshing(false), 1000);
     };
 
     const handleLogout = async () => {
         await logout();
     };
 
+    // Actions rapides
+    const quickActions = [
+        { icon: 'wallet-plus-outline', label: 'Recharger', color: colors.primary, onPress: () => navigation.navigate('Profile', { screen: 'Deposit' }) },
+        { icon: 'bank-transfer-out', label: 'Retirer', color: colors.success, onPress: () => navigation.navigate('Profile', { screen: 'Withdraw' }) },
+        { icon: 'clipboard-list-outline', label: 'Mes tâches', color: colors.warning, onPress: () => navigation.navigate('MyTasks') },
+        { icon: 'account-group-outline', label: 'Parrainage', color: colors.accent, onPress: () => navigation.navigate('Profile', { screen: 'Referral' }) },
+    ];
+
     const renderHeader = () => (
         <>
             <StatusBar style={isDark ? 'light' : 'dark'} />
 
-            {/* En-tête */}
+            {/* Header */}
             <View style={styles.header}>
                 <View style={styles.headerTop}>
                     <TouchableOpacity
@@ -98,39 +105,24 @@ const HomeScreen = ({ navigation }) => {
                             photoURL={userData?.photoURL}
                             firstName={userData?.prenom}
                             lastName={userData?.nom}
-                            size={48}
+                            size={44}
                             isOnline={true}
                             showStatus={true}
                         />
                         <View style={styles.greeting}>
-                            <Text style={styles.greetingText}>
-                                {i18n.t('home.greeting', { name: userData?.prenom || 'Utilisateur' })}
+                            <Text style={styles.greetingLabel}>Bonjour 👋</Text>
+                            <Text style={styles.greetingName}>
+                                {userData?.prenom || 'Utilisateur'}
                             </Text>
-                            <View style={styles.verificationRow}>
-                                {userData?.isVerified ? (
-                                    <Badge label={i18n.t('profile.verified')} variant="success" icon="check-decagram" size="sm" />
-                                ) : (
-                                    <Badge label={i18n.t('profile.notVerified')} variant="warning" icon="alert-circle" size="sm" />
-                                )}
-                            </View>
                         </View>
                     </TouchableOpacity>
 
                     <View style={styles.headerActions}>
-                        {/* Bouton Wallet */}
-                        <TouchableOpacity
-                            onPress={() => navigation.navigate('Profile', { screen: 'Wallet' })}
-                            style={styles.notifButton}
-                        >
-                            <MaterialCommunityIcons name="wallet-outline" size={22} color={colors.textOnPrimary} />
-                        </TouchableOpacity>
-
-                        {/* Bouton notifications */}
                         <TouchableOpacity
                             onPress={() => navigation.navigate('Notifications')}
-                            style={styles.notifButton}
+                            style={styles.iconButton}
                         >
-                            <MaterialCommunityIcons name="bell-outline" size={22} color={colors.textOnPrimary} />
+                            <MaterialCommunityIcons name="bell-outline" size={22} color={colors.textPrimary} />
                             {unreadNotifs > 0 && (
                                 <View style={styles.notifBadge}>
                                     <Text style={styles.notifBadgeText}>
@@ -139,26 +131,50 @@ const HomeScreen = ({ navigation }) => {
                                 </View>
                             )}
                         </TouchableOpacity>
-
-                        {/* Bouton de langue (Masqué temporairement)
-                        <TouchableOpacity onPress={handleLanguageToggle} style={styles.langButton}>
-                            <Text style={styles.langText}>
-                                {getCurrentLanguage() === 'fr' ? 'WO' : 'FR'}
-                            </Text>
-                        </TouchableOpacity>
-                        */}
                     </View>
                 </View>
-
-                {/* Barre de recherche */}
-                <TouchableOpacity
-                    style={styles.searchBar}
-                    onPress={() => navigation.navigate('Search')}
-                >
-                    <MaterialCommunityIcons name="magnify" size={20} color={colors.textSecondary} />
-                    <Text style={styles.searchPlaceholder}>{i18n.t('search.placeholder')}</Text>
-                </TouchableOpacity>
             </View>
+
+            {/* Carte Solde */}
+            <TouchableOpacity
+                style={styles.balanceCard}
+                onPress={() => navigation.navigate('Profile', { screen: 'Wallet' })}
+                activeOpacity={0.9}
+            >
+                <View style={styles.balanceTop}>
+                    <Text style={styles.balanceLabel}>Solde disponible</Text>
+                    <MaterialCommunityIcons name="chevron-right" size={20} color="rgba(255,255,255,0.7)" />
+                </View>
+                <Text style={styles.balanceAmount}>
+                    {(userData?.walletBalance || 0).toLocaleString()} <Text style={styles.balanceCurrency}>FCFA</Text>
+                </Text>
+            </TouchableOpacity>
+
+            {/* Actions rapides circulaires */}
+            <View style={styles.quickActionsRow}>
+                {quickActions.map((action, index) => (
+                    <TouchableOpacity
+                        key={index}
+                        style={styles.quickAction}
+                        onPress={action.onPress}
+                        activeOpacity={0.7}
+                    >
+                        <View style={[styles.quickActionIcon, { backgroundColor: action.color + '12' }]}>
+                            <MaterialCommunityIcons name={action.icon} size={24} color={action.color} />
+                        </View>
+                        <Text style={styles.quickActionLabel}>{action.label}</Text>
+                    </TouchableOpacity>
+                ))}
+            </View>
+
+            {/* Barre de recherche */}
+            <TouchableOpacity
+                style={styles.searchBar}
+                onPress={() => navigation.navigate('Search')}
+            >
+                <MaterialCommunityIcons name="magnify" size={20} color={colors.textLight} />
+                <Text style={styles.searchPlaceholder}>{i18n.t('search.placeholder')}</Text>
+            </TouchableOpacity>
 
             {/* Catégories */}
             <View style={styles.section}>
@@ -175,8 +191,8 @@ const HomeScreen = ({ navigation }) => {
                             style={styles.categoryItem}
                             onPress={() => navigation.navigate('Search')}
                         >
-                            <View style={[styles.categoryIcon, { backgroundColor: isDark ? colors.surface : colors.white }]}>
-                                <MaterialCommunityIcons name={cat.icon} size={28} color={cat.color} />
+                            <View style={styles.categoryIcon}>
+                                <MaterialCommunityIcons name={cat.icon} size={24} color={cat.color} />
                             </View>
                             <Text style={styles.categoryLabel} numberOfLines={1}>
                                 {getCurrentLanguage() === 'wo' ? cat.labelWo : cat.labelFr}
@@ -200,7 +216,7 @@ const HomeScreen = ({ navigation }) => {
 
     const renderEmpty = () => (
         <View style={styles.emptyState}>
-            <MaterialCommunityIcons name="clipboard-text-outline" size={60} color={colors.textLight} />
+            <MaterialCommunityIcons name="clipboard-text-outline" size={48} color={colors.textLight} />
             <Text style={styles.emptyText}>
                 {i18n.locale === 'wo'
                     ? 'Liggéey amul fi léegi. Dellu ci gannaaw.'
@@ -264,31 +280,23 @@ const HomeScreen = ({ navigation }) => {
 const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     safeArea: {
         flex: 1,
-        backgroundColor: colors.primary,
+        backgroundColor: colors.background,
     },
     container: {
         flex: 1,
         backgroundColor: colors.background,
     },
-    // En-tête
+    // Header
     header: {
-        backgroundColor: colors.primary,
-        paddingTop: Math.max(insets.top, 10),
+        backgroundColor: colors.background,
+        paddingTop: 8,
         paddingHorizontal: 20,
-        paddingBottom: 28,
-        borderBottomLeftRadius: 32,
-        borderBottomRightRadius: 32,
-        shadowColor: colors.primary,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.15,
-        shadowRadius: 12,
-        elevation: 8,
+        paddingBottom: 4,
     },
     headerTop: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        marginBottom: 16,
     },
     userInfo: {
         flexDirection: 'row',
@@ -299,79 +307,125 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
         marginLeft: 12,
         flex: 1,
     },
-    greetingText: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: '#FFFFFF', // Garder blanc car fond vert
-        marginBottom: 4,
+    greetingLabel: {
+        fontSize: 13,
+        color: colors.textLight,
+        fontWeight: '500',
     },
-    verificationRow: {
-        flexDirection: 'row',
+    greetingName: {
+        fontSize: 18,
+        fontWeight: '700',
+        color: colors.textPrimary,
+        marginTop: 1,
     },
     headerActions: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
+        gap: 4,
     },
-    notifButton: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    iconButton: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: colors.surface,
         alignItems: 'center',
         justifyContent: 'center',
         position: 'relative',
     },
     notifBadge: {
         position: 'absolute',
-        top: 2,
-        right: 2,
-        backgroundColor: colors.secondary,
-        width: 18,
-        height: 18,
-        borderRadius: 9,
+        top: 6,
+        right: 6,
+        backgroundColor: '#FF4D4D',
+        width: 16,
+        height: 16,
+        borderRadius: 8,
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1.5,
-        borderColor: colors.primary,
+        borderColor: colors.background,
     },
     notifBadgeText: {
-        color: colors.textOnSecondary,
-        fontSize: 9,
+        color: '#FFFFFF',
+        fontSize: 8,
         fontWeight: '800',
     },
-    langButton: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    // Carte Solde
+    balanceCard: {
+        backgroundColor: colors.primary,
+        marginHorizontal: 16,
+        marginTop: 16,
+        borderRadius: 18,
+        paddingHorizontal: 24,
+        paddingVertical: 22,
+        shadowColor: colors.primary,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.25,
+        shadowRadius: 12,
+        elevation: 6,
+    },
+    balanceTop: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 8,
+    },
+    balanceLabel: {
+        fontSize: 14,
+        color: 'rgba(255,255,255,0.75)',
+        fontWeight: '500',
+    },
+    balanceAmount: {
+        fontSize: 34,
+        fontWeight: '800',
+        color: '#FFFFFF',
+    },
+    balanceCurrency: {
+        fontSize: 16,
+        fontWeight: '600',
+        color: 'rgba(255,255,255,0.7)',
+    },
+    // Actions rapides
+    quickActionsRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-around',
+        paddingHorizontal: 16,
+        paddingTop: 24,
+        paddingBottom: 8,
+    },
+    quickAction: {
+        alignItems: 'center',
+        width: 72,
+    },
+    quickActionIcon: {
+        width: 52,
+        height: 52,
+        borderRadius: 26,
         alignItems: 'center',
         justifyContent: 'center',
+        marginBottom: 8,
     },
-    langText: {
-        color: colors.white,
-        fontWeight: '800',
-        fontSize: 13,
+    quickActionLabel: {
+        fontSize: 11,
+        fontWeight: '600',
+        color: colors.textSecondary,
+        textAlign: 'center',
     },
     // Barre de recherche
     searchBar: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: colors.white,
-        borderRadius: 16,
+        backgroundColor: colors.surface,
+        borderRadius: 14,
         paddingHorizontal: 16,
-        paddingVertical: 14,
+        paddingVertical: 13,
         gap: 10,
-        marginTop: 4,
-        shadowColor: colors.black,
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.08,
-        shadowRadius: 8,
-        elevation: 3,
+        marginHorizontal: 16,
+        marginTop: 16,
     },
     searchPlaceholder: {
-        fontSize: 15,
-        color: colors.textSecondary,
+        fontSize: 14,
+        color: colors.textLight,
     },
     // Sections
     section: {
@@ -382,10 +436,10 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 16,
+        marginBottom: 14,
     },
     sectionTitle: {
-        fontSize: 18,
+        fontSize: 17,
         fontWeight: '700',
         color: colors.textPrimary,
     },
@@ -396,40 +450,33 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     },
     // Catégories
     categoriesRow: {
-        gap: 16,
+        gap: 14,
         paddingHorizontal: 4,
-        paddingVertical: 8,
+        paddingVertical: 4,
     },
     categoryItem: {
         alignItems: 'center',
-        width: 76,
+        width: 72,
     },
     categoryIcon: {
-        width: 60,
-        height: 60,
-        borderRadius: 20,
-        backgroundColor: colors.white,
+        width: 52,
+        height: 52,
+        borderRadius: 16,
+        backgroundColor: colors.surface,
         alignItems: 'center',
         justifyContent: 'center',
-        marginBottom: 8,
-        shadowColor: colors.black,
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.06,
-        shadowRadius: 6,
-        elevation: 2,
+        marginBottom: 6,
     },
     categoryLabel: {
-        fontSize: 12,
+        fontSize: 11,
         color: colors.textSecondary,
         textAlign: 'center',
-        fontWeight: '600',
+        fontWeight: '500',
     },
     // État vide
     emptyState: {
         alignItems: 'center',
         paddingVertical: 40,
-        backgroundColor: colors.white,
-        borderRadius: 16,
         marginHorizontal: 20,
     },
     emptyText: {

@@ -88,7 +88,8 @@ const ForgotPasswordScreen = ({ navigation }) => {
                             {i18n.locale === 'wo' ? 'Yóónee nañu ko!' : 'Email envoyé !'}
                         </Text>
                         <Text style={styles.successText}>
-                            {i18n.t('auth.resetPasswordSent')}
+                            {i18n.t('auth.resetPasswordSent')}{'\n'}
+                            N'oubliez pas de vérifier vos spams ou courriers indésirables.
                         </Text>
                         <Text style={styles.emailSent}>{email}</Text>
                         <Button

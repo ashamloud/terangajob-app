@@ -20,6 +20,10 @@ Le rechargement du portefeuille sera entièrement automatisé via **PayDunya**.
 - **Commission TerangaJob** :
     - Une commission de **5%** sera prélevée sur chaque tâche terminée.
     - *Exemple : Pour une tâche de 10 000 F, le prestataire reçoit 9 500 F et l'app garde 500 F.*
+### 4. Validation du Paiement par l'Auteur
+> [!IMPORTANT]
+> Une tâche marquée comme "Fait" par le prestataire ne déclenche pas le paiement automatiquement. 
+> **Seul l'auteur (client)** peut valider le travail en changeant le statut en "Terminé", ce qui libère les fonds séquestrés.
 
 ### 3. Audio Messagerie
 Nous allons utiliser `expo-av` (gratuit) pour permettre l'enregistrement et l'écoute de messages vocaux directement dans le chat.
@@ -27,6 +31,13 @@ Nous allons utiliser `expo-av` (gratuit) pour permettre l'enregistrement et l'é
 ---
 
 ## Modifications Proposées
+
+### [Composant] Sécurisation du Flux de Paiement
+#### [MODIFIER] [taskService.js](file:///c:/Users/Gueladio/Pictures/monprojet/src/services/taskService.js)
+- Ajouter une vérification d'identité dans `updateTaskStatus` pour s'assurer que seul le `clientId` (ou un admin) peut passer une tâche à `completed`.
+
+#### [MODIFIER] [TaskFooter.js](file:///c:/Users/Gueladio/Pictures/monprojet/src/components/tasks/TaskFooter.js)
+- Améliorer le libellé du bouton pour les tâches en attente de validation (statut `done`).
 
 ### [Composant] Messagerie Audio
 #### [NEW] [audioService.js](file:///c:/Users/Gueladio/Pictures/monprojet/src/services/audioService.js)

@@ -1,14 +1,12 @@
 // firebaseConfig.js
 // ===========================================
 // Configuration Firebase pour TerangaJob
-// ===========================================
-// IMPORTANT : Remplacez les valeurs ci-dessous par les vôtres
-// depuis la console Firebase : https://console.firebase.google.com
+// Avec persistence offline activée
 // ===========================================
 
 import { initializeApp } from 'firebase/app';
 import { initializeAuth, getReactNativePersistence } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { initializeFirestore, memoryLocalCache } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { getFunctions } from 'firebase/functions';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -31,8 +29,12 @@ const auth = initializeAuth(app, {
     persistence: getReactNativePersistence(AsyncStorage),
 });
 
-// Initialiser Firestore
-const db = getFirestore(app);
+// Initialiser Firestore AVEC cache mémoire
+// Firestore garde les données en mémoire pendant la session
+// Le cacheService.js gère la persistance entre les sessions via AsyncStorage
+const db = initializeFirestore(app, {
+    localCache: memoryLocalCache(),
+});
 
 // Initialiser Storage
 const storage = getStorage(app);
@@ -47,4 +49,3 @@ const supabaseConfig = {
 };
 
 export { app, auth, db, storage, functions, supabaseConfig };
-

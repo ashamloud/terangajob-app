@@ -13,7 +13,7 @@ const TaskAuthor = ({ client, onNavigateToProfile }) => {
         <View style={styles.container}>
             <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Publié par</Text>
             <TouchableOpacity
-                style={[styles.clientCard, { backgroundColor: colors.white }]}
+                style={[styles.clientCard, { backgroundColor: colors.card }]}
                 onPress={() => onNavigateToProfile(client.uid)}
             >
                 <Avatar
