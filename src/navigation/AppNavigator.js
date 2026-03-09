@@ -11,6 +11,7 @@ import AuthNavigator from './AuthNavigator';
 import MainNavigator from './MainNavigator';
 import VerifyEmailScreen from '../screens/auth/VerifyEmailScreen';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
+import ResponsiveContainer from '../components/ui/ResponsiveContainer';
 import i18n from '../i18n';
 
 const AppNavigator = () => {
@@ -97,22 +98,26 @@ const AppNavigator = () => {
         );
     }
 
-    // Afficher Auth ou Main selon l'état de connexion et de vérification
-    if (!isAuthenticated) {
-        return <AuthNavigator />;
-    }
+    // Fonction pour obtenir l'écran courant
+    const renderContent = () => {
+        if (!isAuthenticated) return <AuthNavigator />;
+        
+        const isPasswordProvider = user?.providerData?.some(
+            (provider) => provider.providerId === 'password'
+        );
 
-    // Si on est connecté via Mot de Passe / Email, forcer la vérification
-    const isPasswordProvider = user?.providerData?.some(
-        (provider) => provider.providerId === 'password'
+        if (isPasswordProvider && !isEmailVerified) {
+            return <VerifyEmailScreen />;
+        }
+
+        return <MainNavigator />;
+    };
+
+    return (
+        <ResponsiveContainer>
+            {renderContent()}
+        </ResponsiveContainer>
     );
-
-    if (isPasswordProvider && !isEmailVerified) {
-        return <VerifyEmailScreen />;
-    }
-
-    // Dans tous les autres cas (Vérifié, Compte Google, Numéro de Téléphone) on laisse passer
-    return <MainNavigator />;
 };
 
 export default AppNavigator;

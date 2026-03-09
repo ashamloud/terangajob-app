@@ -13,6 +13,7 @@ import {
     FlatList,
     RefreshControl,
     ActivityIndicator,
+    useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -40,6 +41,8 @@ const HomeScreen = ({ navigation }) => {
     const { unreadCount: unreadNotifs } = useNotifications();
 
     const styles = getStyles(colors, insets);
+    const { width } = useWindowDimensions();
+    const numColumns = width > 768 ? 2 : 1;
 
     useEffect(() => {
         // 1. Charger immédiatement depuis le cache (stale-while-revalidate)
@@ -251,27 +254,28 @@ const HomeScreen = ({ navigation }) => {
     }
 
     return (
-        <SafeAreaView style={styles.safeArea} edges={['top']}>
+        <SafeAreaView style={styles.container} edges={['top']}>
             <FlatList
-                style={styles.container}
+                key={numColumns}
                 data={tasks}
                 keyExtractor={(item) => item.id}
+                numColumns={numColumns}
                 renderItem={({ item }) => (
-                    <View style={{ paddingHorizontal: 16, marginBottom: 12 }}>
+                    <View style={numColumns > 1 ? { flex: 0.5 } : null}>
                         <TaskCard
                             task={item}
-                            onPress={() => navigation.navigate('TaskDetail', { taskId: item.id, task: item })}
+                            onPress={() => navigation.navigate('TaskDetail', { taskId: item.id })}
                         />
                     </View>
                 )}
                 ListHeaderComponent={renderHeader}
-                ListEmptyComponent={renderEmpty}
+                ListHeaderComponentStyle={numColumns > 1 ? { alignSelf: 'center', width: '100%' } : null}
                 ListFooterComponent={renderFooter}
+                ListEmptyComponent={renderEmpty}
+                contentContainerStyle={styles.listContent}
                 refreshControl={
                     <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
                 }
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 20 }}
             />
         </SafeAreaView>
     );
