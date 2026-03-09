@@ -96,10 +96,15 @@ service cloud.firestore {
 
     // 7. NOTIFICATIONS
     match /notifications/{notifId} {
-      // Un utilisateur ne peut lire/supprimer que ses propres notifications
       allow read, update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
-      // Tout le monde peut créer une notif (ex: "X vous a envoyé un message")
       allow create: if request.auth != null;
+    }
+
+    // 8. PARAMÈTRES SYSTÈME (Version de l'app, etc.)
+    // Lecture publique uniquement — jamais d'écriture depuis le client
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if false;
     }
 
     // RÈGLE PAR DÉFAUT (Verrouillée)
