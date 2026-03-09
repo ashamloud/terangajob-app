@@ -9,6 +9,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createStackNavigator, CardStyleInterpolators, TransitionPresets } from '@react-navigation/stack';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Platform, useWindowDimensions } from 'react-native';
 
 // Transition de base (glissement simple sur le côté)
 const smoothSlideTransition = {
@@ -167,6 +168,8 @@ import { useTheme } from '../contexts/ThemeContext';
 const MainTabs = () => {
     const { colors } = useTheme();
     const insets = useSafeAreaInsets();
+    const { width } = useWindowDimensions();
+    const isDesktop = Platform.OS === 'web' && width > 768;
     const { unreadCount: unreadNotifs } = useNotifications();
     const { unreadMessagesCount } = useConversations();
     const styles = getStyles(colors, insets);
@@ -198,7 +201,7 @@ const MainTabs = () => {
                 },
                 tabBarActiveTintColor: colors.primary,
                 tabBarInactiveTintColor: colors.textLight,
-                tabBarStyle: styles.tabBar,
+                tabBarStyle: isDesktop ? { display: 'none' } : styles.tabBar,
                 tabBarLabelStyle: styles.tabLabel,
             })}
         >

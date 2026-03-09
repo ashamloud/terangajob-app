@@ -12,10 +12,16 @@ import MainNavigator from './MainNavigator';
 import VerifyEmailScreen from '../screens/auth/VerifyEmailScreen';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
 import ResponsiveContainer from '../components/ui/ResponsiveContainer';
+import WebShell from '../components/web/WebShell';
 import i18n from '../i18n';
+import { useNavigationContainerRef } from '@react-navigation/native';
+import { Platform, useWindowDimensions } from 'react-native';
 
 const AppNavigator = () => {
     const { user, isAuthenticated, isEmailVerified, loading } = useAuth();
+    const { width } = useWindowDimensions();
+    const navigationRef = useNavigationContainerRef();
+    const [activeRoute, setActiveRoute] = useState('Home');
     const [updateInfo, setUpdateInfo] = useState(null);
     const [downloading, setDownloading] = useState(false);
     const [progress, setProgress] = useState(0);
@@ -113,9 +119,20 @@ const AppNavigator = () => {
         return <MainNavigator />;
     };
 
+    const isDesktopWeb = Platform.OS === 'web' && width > 768;
+
     return (
         <ResponsiveContainer>
-            {renderContent()}
+            {isDesktopWeb && isAuthenticated ? (
+                <WebShell 
+                    activeRoute={activeRoute} 
+                    navigation={navigationRef}
+                >
+                    {renderContent()}
+                </WebShell>
+            ) : (
+                renderContent()
+            )}
         </ResponsiveContainer>
     );
 };
