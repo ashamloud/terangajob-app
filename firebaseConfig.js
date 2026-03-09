@@ -5,8 +5,9 @@
 // ===========================================
 
 import { initializeApp } from 'firebase/app';
-import { initializeAuth, getReactNativePersistence } from 'firebase/auth';
+import { initializeAuth, getReactNativePersistence, browserLocalPersistence } from 'firebase/auth';
 import { initializeFirestore, memoryLocalCache } from 'firebase/firestore';
+import { Platform } from 'react-native';
 import { getStorage } from 'firebase/storage';
 import { getFunctions } from 'firebase/functions';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -24,9 +25,12 @@ const firebaseConfig = {
 // Initialiser Firebase
 const app = initializeApp(firebaseConfig);
 
-// Initialiser Auth avec persistence AsyncStorage (pour React Native)
+// Initialiser Auth avec persistence adaptée à la plateforme
+// getReactNativePersistence pour Mobile, browserLocalPersistence pour Web
 const auth = initializeAuth(app, {
-    persistence: getReactNativePersistence(AsyncStorage),
+    persistence: Platform.OS === 'web' 
+        ? browserLocalPersistence 
+        : getReactNativePersistence(AsyncStorage),
 });
 
 // Initialiser Firestore AVEC cache mémoire
