@@ -28,6 +28,8 @@ import { isValidEmail, isValidPhone } from '../../utils/validators';
 import { formatPhoneNumber } from '../../utils/validators';
 
 import * as WebBrowser from 'expo-web-browser';
+import * as Linking from 'expo-linking';
+import { checkForUpdate } from '../../services/updateService';
 import * as Google from 'expo-auth-session/providers/google';
 import * as AuthSession from 'expo-auth-session';
 
@@ -47,6 +49,19 @@ const LoginScreen = ({ navigation }) => {
     const [loading, setLoading] = useState(false);
     const [googleLoading, setGoogleLoading] = useState(false);
     const [errors, setErrors] = useState({});
+    const [apkUrl, setApkUrl] = useState('https://github.com/ashamloud/tj-apk/raw/main/TerangaJob.apk');
+
+    React.useEffect(() => {
+        const fetchApkUrl = async () => {
+            if (Platform.OS === 'web') {
+                const info = await checkForUpdate();
+                if (info && info.updateUrl) {
+                    setApkUrl(info.updateUrl);
+                }
+            }
+        };
+        fetchApkUrl();
+    }, []);
 
     const [request, response, promptAsync] = Google.useAuthRequest({
         expoClientId: "614731203185-r972mivr02bvsgbbfe23te99uaffnjrp.apps.googleusercontent.com",
@@ -229,6 +244,16 @@ const LoginScreen = ({ navigation }) => {
                         style={styles.submitButton}
                     />
 
+                    {Platform.OS === 'web' && (
+                        <TouchableOpacity 
+                            style={styles.downloadApkButton}
+                            onPress={() => Linking.openURL(apkUrl)}
+                        >
+                            <MaterialCommunityIcons name="android" size={20} color={colors.success} />
+                            <Text style={styles.downloadApkText}>Télécharger l'application Android (APK)</Text>
+                        </TouchableOpacity>
+                    )}
+
                     <View style={styles.bottomLink}>
                         <Text style={styles.bottomText}>
                             {i18n.t('auth.noAccount')}{' '}
@@ -321,6 +346,23 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
         fontSize: 14,
         fontWeight: '700',
         color: colors.primary,
+    },
+    downloadApkButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: 20,
+        paddingVertical: 12,
+        borderRadius: 12,
+        backgroundColor: colors.success + '10',
+        borderWidth: 1,
+        borderColor: colors.success + '30',
+    },
+    downloadApkText: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: colors.success,
+        marginLeft: 8,
     },
 });
 
