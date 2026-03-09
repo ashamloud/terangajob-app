@@ -214,21 +214,19 @@ const WebShell = ({ children, activeRoute, onNavigate }) => {
 
                             {/* Trending */}
                             <View style={[S.card, { backgroundColor: SURFACE, borderColor: BORDER, padding: 16, marginBottom: 10 }]}>
-                                <Text style={[S.wTitle, { color: TEXT }]}>À la une</Text>
+                                <Text style={[S.wTitle, { color: TEXT }]}>Catégories populaires</Text>
                                 {[
-                                    { icon: 'hammer-wrench',         label: 'Plomberie & Réparations', sub: '142 offres', color: '#E74C3C' },
-                                    { icon: 'laptop',                 label: 'Développement Web',        sub: '98 offres',  color: SECONDARY },
-                                    { icon: 'broom',                  label: 'Ménage & Entretien',       sub: '76 offres',  color: SUCCESS },
-                                    { icon: 'truck-delivery-outline', label: 'Livraison & Transport',     sub: '54 offres',  color: WARN },
+                                    { icon: 'hammer-wrench',         label: 'Plomberie & Réparations', color: '#E74C3C' },
+                                    { icon: 'laptop',                 label: 'Développement Web',        color: SECONDARY },
+                                    { icon: 'broom',                  label: 'Ménage & Entretien',       color: SUCCESS },
+                                    { icon: 'truck-delivery-outline', label: 'Livraison & Transport',     color: WARN },
+                                    { icon: 'account-tie',            label: 'Cours & Formation',         color: '#9B59B6' },
                                 ].map(t => (
                                     <TouchableOpacity key={t.label} style={S.trendRow} onPress={() => navigate('Search')} activeOpacity={0.75}>
                                         <View style={[S.tIcon, { backgroundColor: t.color + '15' }]}>
                                             <MaterialCommunityIcons name={t.icon} size={15} color={t.color} />
                                         </View>
-                                        <View style={{ flex: 1 }}>
-                                            <Text style={[S.tLabel, { color: TEXT }]}>{t.label}</Text>
-                                            <Text style={{ color: MUTED, fontSize: 11 }}>{t.sub}</Text>
-                                        </View>
+                                        <Text style={[S.tLabel, { color: TEXT }]}>{t.label}</Text>
                                         <MaterialCommunityIcons name="chevron-right" size={14} color={MUTED} />
                                     </TouchableOpacity>
                                 ))}
