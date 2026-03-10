@@ -25,6 +25,7 @@ import {
 import { db, auth, supabaseConfig } from '../../firebaseConfig';
 import { createEscrow, releaseEscrow, refundEscrow, createMultiEscrow, releaseMultiEscrows } from './paymentService';
 import { notifyUser } from './notificationService';
+import { getAppConfig } from './appConfigService';
 
 const SECURE_FUNCTIONS_URL = `${supabaseConfig.url}/functions/v1`;
 
@@ -390,6 +391,11 @@ export const updateTaskStatus = async (taskId, status, isAdmin = false) => {
 
         const updateData = { status, updatedAt: serverTimestamp() };
 
+        // Charger la config dynamique pour les taux de commission
+        const appConfig = await getAppConfig();
+        const commissionRate = (appConfig.commissionRate || 5) / 100;
+        const commissionCap = appConfig.withdrawalFeeCap || 10000;
+
         // --- LIBÉRATION / REMBOURSEMENT PAIEMENT ---
         if (status === 'completed') {
             if (taskData.isMultiUser && taskData.escrowIds && taskData.escrowIds.length > 0) {
@@ -401,8 +407,8 @@ export const updateTaskStatus = async (taskId, status, isAdmin = false) => {
                 // Notifier tous les prestataires
                 for (const providerId of (taskData.assignedProviders || [])) {
                     const share = taskData.budget / (taskData.assignedProviders?.length || 1);
-                    let commission = share * 0.05;
-                    if (commission > 10000) commission = 10000;
+                    let commission = share * commissionRate;
+                    if (commission > commissionCap) commission = commissionCap;
                     const net = share - commission;
                     notifyUser(providerId, 'payment', 'Paiement reçu ! 💰',
                         `Vous avez reçu ${Math.round(net).toLocaleString()} FCFA pour la tâche "${taskData.title}".`,
@@ -417,8 +423,8 @@ export const updateTaskStatus = async (taskId, status, isAdmin = false) => {
                 }
                 // Notifier le prestataire
                 if (taskData.assignedTo) {
-                    let commission = taskData.budget * 0.05;
-                    if (commission > 10000) commission = 10000;
+                    let commission = taskData.budget * commissionRate;
+                    if (commission > commissionCap) commission = commissionCap;
                     const net = taskData.budget - commission;
                     notifyUser(taskData.assignedTo, 'payment', 'Paiement reçu ! 💰',
                         `Vous avez reçu ${Math.round(net).toLocaleString()} FCFA pour la tâche "${taskData.title}".`,

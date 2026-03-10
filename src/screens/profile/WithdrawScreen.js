@@ -14,6 +14,7 @@ import Button from '../../components/ui/Button';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { getWalletBalance, requestWithdrawal } from '../../services/paymentService';
+import { getAppConfig } from '../../services/appConfigService';
 
 const WITHDRAW_METHODS = [
     {
@@ -39,12 +40,24 @@ const WithdrawScreen = ({ navigation }) => {
     const [balance, setBalance] = useState(0);
     const [loading, setLoading] = useState(false);
     const [loadingBalance, setLoadingBalance] = useState(true);
+    const [config, setConfig] = useState({
+        withdrawalFeeRate: 5,
+        withdrawalFeeCap: 10000,
+        minWithdrawal: 1000,
+        maxWithdrawal: 200000,
+    });
 
     const styles = getStyles(colors, insets);
 
     useEffect(() => {
         loadBalance();
+        loadConfig();
     }, []);
+
+    const loadConfig = async () => {
+        const cfg = await getAppConfig();
+        setConfig(cfg);
+    };
 
     const loadBalance = async () => {
         setLoadingBalance(true);
@@ -62,17 +75,17 @@ const WithdrawScreen = ({ navigation }) => {
     };
 
     const amountNum = parseFloat(amount || 0);
-    const rawFee = Math.round(amountNum * 0.05);
-    const fee = Math.min(rawFee, 10000);
+    const rawFee = Math.round(amountNum * (config.withdrawalFeeRate / 100));
+    const fee = Math.min(rawFee, config.withdrawalFeeCap);
     const net = amountNum - fee;
 
     const handleConfirm = async () => {
-        if (!amountNum || amountNum < 1000) {
-            Alert.alert('Montant invalide', 'Le minimum de retrait est de 1 000 FCFA.');
+        if (!amountNum || amountNum < config.minWithdrawal) {
+            Alert.alert('Montant invalide', `Le minimum de retrait est de ${config.minWithdrawal.toLocaleString()} FCFA.`);
             return;
         }
-        if (amountNum > 200000) {
-            Alert.alert('Montant trop élevé', 'Le maximum de retrait est de 200 000 FCFA.');
+        if (amountNum > config.maxWithdrawal) {
+            Alert.alert('Montant trop élevé', `Le maximum de retrait est de ${config.maxWithdrawal.toLocaleString()} FCFA.`);
             return;
         }
         if (amountNum > balance) {

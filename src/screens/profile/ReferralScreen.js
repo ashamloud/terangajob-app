@@ -15,8 +15,9 @@ import { useAuth } from '../../contexts/AuthContext';
 import { getReferrals, ensureReferralCode } from '../../services/authService';
 import i18n from '../../i18n';
 import * as Clipboard from 'expo-clipboard';
+import { getAppConfig } from '../../services/appConfigService';
 
-const REFERRAL_BONUS = 250; // FCFA par filleul
+
 
 const ReferralScreen = ({ navigation }) => {
     const { userData, user } = useAuth();
@@ -24,6 +25,7 @@ const ReferralScreen = ({ navigation }) => {
     const insets = useSafeAreaInsets();
     const [referrals, setReferrals] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [referralBonus, setReferralBonus] = useState(250);
 
     const styles = getStyles(colors, insets);
 
@@ -32,6 +34,8 @@ const ReferralScreen = ({ navigation }) => {
             if (userData && !userData.referralCode) {
                 await ensureReferralCode(user.uid);
             }
+            const cfg = await getAppConfig();
+            setReferralBonus(cfg.referralBonus || 250);
             loadReferrals();
         };
         init();
@@ -55,7 +59,7 @@ const ReferralScreen = ({ navigation }) => {
         }
         try {
             await Share.share({
-                message: `Rejoins TerangaJob avec mon code de parrainage : ${userData?.referralCode}\n\nTélécharge l'app et fais vérifier ton compte pour que nous gagnions ${REFERRAL_BONUS} FCFA de bonus ! 🎁`,
+                message: `Rejoins TerangaJob avec mon code de parrainage : ${userData?.referralCode}\n\nTélécharge l'app et fais vérifier ton compte pour que nous gagnions ${referralBonus} FCFA de bonus ! 🎁`,
             });
         } catch (error) {
             console.log('Erreur partage:', error);
@@ -77,7 +81,7 @@ const ReferralScreen = ({ navigation }) => {
         }
     };
 
-    const totalBonus = referrals.length * REFERRAL_BONUS;
+    const totalBonus = referrals.length * referralBonus;
 
     return (
         <SafeAreaView style={styles.container} edges={['top']}>
@@ -103,7 +107,7 @@ const ReferralScreen = ({ navigation }) => {
                             </View>
                             <Text style={styles.heroTitle}>Parrainez et gagnez !</Text>
                             <Text style={styles.heroSubtitle}>
-                                Invitez vos amis sur TerangaJob. Vous gagnez {REFERRAL_BONUS} FCFA une fois que vous et votre ami êtes vérifiés.
+                                Invitez vos amis sur TerangaJob. Vous gagnez {referralBonus} FCFA une fois que vous et votre ami êtes vérifiés.
                             </Text>
                         </View>
 
@@ -158,7 +162,7 @@ const ReferralScreen = ({ navigation }) => {
                             </Text>
                         </View>
                         <View style={styles.bonusTag}>
-                            <Text style={styles.bonusText}>+{REFERRAL_BONUS} F</Text>
+                            <Text style={styles.bonusText}>+{referralBonus} F</Text>
                         </View>
                     </View>
                 )}
