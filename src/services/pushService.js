@@ -19,6 +19,11 @@ Notifications.setNotificationHandler({
 // ===========================================
 export const registerForPushNotifications = async (uid) => {
     try {
+        // Skip push registration on web — not supported without VAPID key
+        if (Platform.OS === 'web') {
+            return { success: false, error: 'Push notifications not supported on web' };
+        }
+
         if (!Device.isDevice) {
             return { success: false, error: 'Must use physical device for push notifications' };
         }
@@ -64,7 +69,10 @@ export const registerForPushNotifications = async (uid) => {
 
         return { success: true, token };
     } catch (error) {
-        console.error('[Push] Erreur registration:', error);
+        // Silence on web to avoid console spam
+        if (Platform.OS !== 'web') {
+            console.error('[Push] Erreur registration:', error);
+        }
         return { success: false, error: error.message };
     }
 };

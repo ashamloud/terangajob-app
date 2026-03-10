@@ -4,7 +4,7 @@
 // ===========================================
 
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Animated } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Animated, Platform } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import categories from '../constants/categories';
@@ -57,7 +57,7 @@ const TaskCard = ({ task, onPress, onLongPress, style }) => {
     const handlePressIn = () => {
         Animated.spring(scale, {
             toValue: 1.04, // Effet de Zoom vers l'extérieur
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== 'web',
             speed: 30,     // Plus rapide
             bounciness: 8, // Léger rebond
         }).start();
@@ -68,7 +68,7 @@ const TaskCard = ({ task, onPress, onLongPress, style }) => {
             toValue: 1,
             friction: 5,
             tension: 50,
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== 'web',
         }).start();
     };
 

@@ -96,7 +96,8 @@ service cloud.firestore {
 
     // 7. NOTIFICATIONS
     match /notifications/{notifId} {
-      allow read, update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      // Le champ dans le document est "uid" (pas "userId")
+      allow read, update, delete: if request.auth != null && resource.data.uid == request.auth.uid;
       allow create: if request.auth != null;
     }
 
