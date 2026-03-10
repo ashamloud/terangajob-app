@@ -106,6 +106,7 @@ import InfoScreen from '../screens/profile/InfoScreen';
 import SettingsScreen from '../screens/profile/SettingsScreen';
 import DeleteAccountScreen from '../screens/profile/DeleteAccountScreen';
 import FavoritesScreen from '../screens/tasks/FavoritesScreen';
+import AdminDashboardScreen from '../screens/admin/AdminDashboardScreen';
 
 import colors from '../constants/colors';
 import i18n from '../i18n';
@@ -267,6 +268,7 @@ const MainNavigator = () => (
         <Stack.Screen name="Report" component={ReportScreen} options={modalTransition} />
         <Stack.Screen name="MyTasks" component={MyTasksScreen} />
         <Stack.Screen name="Favorites" component={FavoritesScreen} />
+        <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
         <Stack.Screen name="PublicProfile" component={PublicProfileScreen} />
     </Stack.Navigator>
 );
