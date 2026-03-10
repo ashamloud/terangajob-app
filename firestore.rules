@@ -108,7 +108,21 @@ service cloud.firestore {
       allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
     }
 
-    // 9. PARAMÈTRES SYSTÈME (Version de l'app, etc.)
+    // 9. RETRAITS (withdrawals)
+    // Les utilisateurs peuvent créer des demandes de retrait et voir les leurs
+    match /withdrawals/{withdrawalId} {
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+    }
+
+    // 10. TRANSACTIONS
+    // Les utilisateurs peuvent lire leurs propres transactions, le système peut écrire
+    match /transactions/{transactionId} {
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow create: if request.auth != null;
+    }
+
+    // 11. PARAMÈTRES SYSTÈME (Version de l'app, etc.)
     // Lecture publique uniquement — jamais d'écriture depuis le client
     match /settings/{settingId} {
       allow read: if true;
