@@ -29,6 +29,10 @@ const SearchScreen = ({ navigation }) => {
     const [selectedRegion, setSelectedRegion] = useState('');
     const [selectedVille, setSelectedVille] = useState('');
     const [showFilters, setShowFilters] = useState(false);
+    const [budgetMin, setBudgetMin] = useState('');
+    const [budgetMax, setBudgetMax] = useState('');
+    const [sortBy, setSortBy] = useState('recent'); // recent, budgetDesc, budgetAsc
+    const [urgentOnly, setUrgentOnly] = useState(false);
 
     const [tasks, setTasks] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -57,13 +61,38 @@ const SearchScreen = ({ navigation }) => {
         if (result.success) {
             let filtered = result.tasks;
 
-            // Filtre par texte (titre/description) seulement désormais
+            // Filtre par texte (titre/description)
             if (query.trim()) {
                 filtered = filtered.filter((t) =>
                     t.title.toLowerCase().includes(query.toLowerCase()) ||
                     (t.description || '').toLowerCase().includes(query.toLowerCase())
                 );
             }
+
+            // Filtre budget min
+            if (budgetMin) {
+                const min = parseFloat(budgetMin);
+                if (!isNaN(min)) filtered = filtered.filter((t) => (t.budget || 0) >= min);
+            }
+
+            // Filtre budget max
+            if (budgetMax) {
+                const max = parseFloat(budgetMax);
+                if (!isNaN(max)) filtered = filtered.filter((t) => (t.budget || 0) <= max);
+            }
+
+            // Filtre urgence uniquement
+            if (urgentOnly) {
+                filtered = filtered.filter((t) => t.isUrgent);
+            }
+
+            // Tri
+            if (sortBy === 'budgetDesc') {
+                filtered.sort((a, b) => (b.budget || 0) - (a.budget || 0));
+            } else if (sortBy === 'budgetAsc') {
+                filtered.sort((a, b) => (a.budget || 0) - (b.budget || 0));
+            }
+            // 'recent' = already sorted by Firestore (default)
 
             setTasks(filtered);
         } else {
@@ -77,7 +106,7 @@ const SearchScreen = ({ navigation }) => {
             }
         }
         setLoading(false);
-    }, [query, selectedCategory, selectedRegion, selectedVille]);
+    }, [query, selectedCategory, selectedRegion, selectedVille, budgetMin, budgetMax, sortBy, urgentOnly]);
 
     const handleCategorySelect = async (cat) => {
         setSelectedCategory(cat);
@@ -117,13 +146,13 @@ const SearchScreen = ({ navigation }) => {
                     )}
                 </View>
                 <TouchableOpacity
-                    style={[styles.filterBtn, (selectedRegion || selectedVille) && styles.filterBtnActive]}
+                    style={[styles.filterBtn, (selectedRegion || selectedVille || budgetMin || budgetMax || urgentOnly || sortBy !== 'recent') && styles.filterBtnActive]}
                     onPress={() => setShowFilters(!showFilters)}
                 >
                     <MaterialCommunityIcons
                         name="tune-variant"
                         size={22}
-                        color={(selectedRegion || selectedVille) ? '#fff' : colors.primary}
+                        color={(selectedRegion || selectedVille || budgetMin || budgetMax || urgentOnly || sortBy !== 'recent') ? '#fff' : colors.primary}
                     />
                 </TouchableOpacity>
             </View>
@@ -175,6 +204,73 @@ const SearchScreen = ({ navigation }) => {
                 </View>
             )}
 
+            {/* Panneau filtres avancés */}
+            {showFilters && (
+                <View style={styles.filtersPanel}>
+                    {/* Budget range */}
+                    <Text style={styles.filterLabel}>Budget (FCFA)</Text>
+                    <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+                        <TextInput
+                            style={[styles.budgetInput, { flex: 1 }]}
+                            placeholder="Min"
+                            placeholderTextColor={colors.textLight}
+                            value={budgetMin}
+                            onChangeText={setBudgetMin}
+                            keyboardType="numeric"
+                            onSubmitEditing={handleSearch}
+                        />
+                        <Text style={{ alignSelf: 'center', color: colors.textLight }}>—</Text>
+                        <TextInput
+                            style={[styles.budgetInput, { flex: 1 }]}
+                            placeholder="Max"
+                            placeholderTextColor={colors.textLight}
+                            value={budgetMax}
+                            onChangeText={setBudgetMax}
+                            keyboardType="numeric"
+                            onSubmitEditing={handleSearch}
+                        />
+                    </View>
+
+                    {/* Sort */}
+                    <Text style={styles.filterLabel}>Trier par</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll}>
+                        {[
+                            { id: 'recent', label: '🕐 Récentes' },
+                            { id: 'budgetDesc', label: '💰 Budget ↓' },
+                            { id: 'budgetAsc', label: '💰 Budget ↑' },
+                        ].map(s => (
+                            <TouchableOpacity
+                                key={s.id}
+                                style={[styles.filterChip, sortBy === s.id && styles.filterChipActive]}
+                                onPress={() => { setSortBy(s.id); setTimeout(handleSearch, 0); }}
+                            >
+                                <Text style={[styles.filterChipText, sortBy === s.id && styles.filterChipTextActive]}>{s.label}</Text>
+                            </TouchableOpacity>
+                        ))}
+                    </ScrollView>
+
+                    {/* Urgence toggle */}
+                    <TouchableOpacity
+                        style={[styles.filterChip, { marginTop: 8, alignSelf: 'flex-start' }, urgentOnly && styles.filterChipActive]}
+                        onPress={() => { setUrgentOnly(!urgentOnly); setTimeout(handleSearch, 0); }}
+                    >
+                        <Text style={[styles.filterChipText, urgentOnly && styles.filterChipTextActive]}>⚡ Urgentes uniquement</Text>
+                    </TouchableOpacity>
+
+                    {/* Reset */}
+                    {(budgetMin || budgetMax || urgentOnly || sortBy !== 'recent') && (
+                        <TouchableOpacity
+                            style={{ marginTop: 10, alignSelf: 'center' }}
+                            onPress={() => {
+                                setBudgetMin(''); setBudgetMax(''); setSortBy('recent'); setUrgentOnly(false);
+                                setTimeout(handleSearch, 0);
+                            }}
+                        >
+                            <Text style={{ color: colors.error, fontSize: 13, fontWeight: '600' }}>✕ Réinitialiser les filtres</Text>
+                        </TouchableOpacity>
+                    )}
+                </View>
+            )}
             {/* Filtres catégorie */}
             <View style={styles.categoryRow}>
                 <CategoryPicker
@@ -269,6 +365,11 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     filterChipText: { fontSize: 13, color: colors.textSecondary, fontWeight: '500' },
     filterChipTextActive: { color: colors.white, fontWeight: '700' },
     searchInput: { flex: 1, fontSize: 15, color: colors.textPrimary },
+    budgetInput: {
+        backgroundColor: colors.surface, borderRadius: 12, paddingHorizontal: 14,
+        paddingVertical: 10, fontSize: 14, color: colors.textPrimary,
+        borderWidth: 1, borderColor: colors.divider,
+    },
     categoryRow: { paddingVertical: 6 },
     resultCount: { fontSize: 13, color: colors.textSecondary, paddingHorizontal: 16, marginVertical: 6 },
     empty: { alignItems: 'center', paddingTop: 80 },
