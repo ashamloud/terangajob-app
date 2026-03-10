@@ -250,11 +250,11 @@ const WebShell = ({ children }) => {
                             <View style={[S.card, { backgroundColor: SURFACE, borderColor: BORDER, padding: 16 }]}>
                                 <Text style={[S.wTitle, { color: TEXT }]}>Ressources</Text>
                                 {[
-                                    { icon: 'shield-check-outline', label: 'Sécurité & Confiance', color: PRIMARY },
-                                    { icon: 'cash-multiple',         label: 'Comment retirer',       color: SUCCESS },
-                                    { icon: 'help-circle-outline',   label: "Centre d'aide",         color: WARN },
+                                    { icon: 'shield-check-outline', label: 'Sécurité & Confiance', color: PRIMARY,  action: () => navigate('Profile', 'Info') },
+                                    { icon: 'cash-multiple',         label: 'Comment retirer',       color: SUCCESS, action: () => navigate('Profile', 'Withdraw') },
+                                    { icon: 'help-circle-outline',   label: "Centre d'aide",         color: WARN,    action: () => navigate('Profile', 'Info') },
                                 ].map(r => (
-                                    <TouchableOpacity key={r.label} style={S.resRow} activeOpacity={0.75}>
+                                    <TouchableOpacity key={r.label} style={S.resRow} onPress={r.action} activeOpacity={0.75}>
                                         <MaterialCommunityIcons name={r.icon} size={15} color={r.color} />
                                         <Text style={[S.resLabel, { color: TEXT }]}>{r.label}</Text>
                                     </TouchableOpacity>
