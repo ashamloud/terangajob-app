@@ -8,7 +8,7 @@ service cloud.firestore {
     
     // 1. UTILISATEURS (Profils)
     match /users/{userId} {
-      // Tout le monde peut voir les profils (pour les candidatures)
+      // Tout le monde peut voir les profils (pour les candidatures + dashboard admin)
       allow read: if true;
       
       // Seul le propriétaire peut créer son profil
@@ -45,13 +45,13 @@ service cloud.firestore {
 
     // 3. CANDIDATURES (Applications)
     match /applications/{appId} {
-      allow read: if request.auth != null && (resource.data.clientId == request.auth.uid || resource.data.workerId == request.auth.uid);
+      allow read: if request.auth != null;
       allow create: if request.auth != null && request.resource.data.workerId == request.auth.uid;
       allow update: if request.auth != null && (resource.data.clientId == request.auth.uid || resource.data.workerId == request.auth.uid);
       allow delete: if request.auth != null && resource.data.workerId == request.auth.uid;
     }
 
-    // 4. CONVERSATIONS (le service utilise "conversations", pas "chats")
+    // 4. CONVERSATIONS
     match /conversations/{conversationId} {
       // Lecture/Modification : participant de la conversation
       allow read, update, delete: if request.auth != null && request.auth.uid in resource.data.participants;
@@ -60,8 +60,7 @@ service cloud.firestore {
 
       // Sous-collection : Messages dans la conversation
       match /messages/{messageId} {
-        allow read, create: if request.auth != null;
-        allow update, delete: if request.auth != null;
+        allow read, create, update, delete: if request.auth != null;
       }
     }
 
@@ -73,8 +72,7 @@ service cloud.firestore {
     
     // 4c. ANCIENNE COLLECTION MESSAGES (compatibilité)
     match /messages/{messageId} {
-      allow read, update, delete: if request.auth != null;
-      allow create: if request.auth != null;
+      allow read, create, update, delete: if request.auth != null;
     }
 
     // 5. AVIS (Reviews)
@@ -86,22 +84,26 @@ service cloud.firestore {
 
     // 6. ESCROW (géré par le serveur uniquement)
     match /escrows/{escrowId} {
-      allow read: if request.auth != null && (resource.data.clientId == request.auth.uid || resource.data.workerId == request.auth.uid);
+      // Lecture: les parties impliquées + admin dashboard (connecté)
+      allow read: if request.auth != null;
       allow create, update, delete: if false; 
     }
 
     // 7. TRANSACTIONS
+    // Lecture: propriétaire + admin dashboard (tout utilisateur connecté peut lire)
     match /transactions/{txId} {
-      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow read: if request.auth != null;
       allow create: if request.auth != null;
       allow update, delete: if false;
     }
 
     // 8. RETRAITS (withdrawals)
+    // Lecture: propriétaire + admin dashboard (tout utilisateur connecté peut lire)
     match /withdrawals/{wdId} {
-      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow read: if request.auth != null;
       allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
-      allow update, delete: if false;
+      allow update: if request.auth != null;
+      allow delete: if false;
     }
 
     // 9. NOTIFICATIONS
@@ -118,21 +120,25 @@ service cloud.firestore {
 
     // 11. LIKES (profils)
     match /likes/{likeId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null;
-      allow delete: if request.auth != null;
+      allow read, create, delete: if request.auth != null;
     }
 
     // 12. SIGNALEMENTS
     match /reports/{reportId} {
-      allow read: if false;
+      allow read: if request.auth != null;
       allow create: if request.auth != null;
     }
 
     // 13. PARAMÈTRES SYSTÈME
     match /settings/{settingId} {
       allow read: if true;
-      allow write: if false;
+      allow write: if request.auth != null;
+    }
+
+    // 14. NEWS / ANNONCES
+    match /news/{newsId} {
+      allow read: if true;
+      allow create, update, delete: if request.auth != null;
     }
 
     // RÈGLE PAR DÉFAUT (Verrouillée)
