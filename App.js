@@ -4,12 +4,15 @@
 // ===========================================
 
 import React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider } from './src/contexts/AuthContext';
 import { ThemeProvider, useTheme } from './src/contexts/ThemeContext';
 import { NetworkProvider } from './src/contexts/NetworkContext';
 import AppNavigator from './src/navigation/AppNavigator';
+
+// Global navigation ref — accessible from anywhere (esp. WebShell)
+export const navigationRef = createNavigationContainerRef();
 
 // Wrapper interne qui force le re-render de tout l'arbre quand le thème change
 const ThemedApp = () => {
@@ -18,7 +21,7 @@ const ThemedApp = () => {
     return (
         <AuthProvider>
             <NetworkProvider>
-                <NavigationContainer key={isDark ? 'dark' : 'light'}>
+                <NavigationContainer ref={navigationRef} key={isDark ? 'dark' : 'light'}>
                     <StatusBar style={isDark ? 'light' : 'dark'} />
                     <AppNavigator />
                 </NavigationContainer>

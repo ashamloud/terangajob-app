@@ -5,29 +5,23 @@
 // ===========================================
 
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, Alert, Platform, useWindowDimensions } from 'react-native';
 import { useAuth } from '../contexts/AuthContext';
 import AuthNavigator from './AuthNavigator';
 import MainNavigator from './MainNavigator';
 import VerifyEmailScreen from '../screens/auth/VerifyEmailScreen';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
-import ResponsiveContainer from '../components/ui/ResponsiveContainer';
 import WebShell from '../components/web/WebShell';
 import i18n from '../i18n';
-import { useNavigationContainerRef } from '@react-navigation/native';
-import { Platform, useWindowDimensions } from 'react-native';
 
 const AppNavigator = () => {
     const { user, isAuthenticated, isEmailVerified, loading } = useAuth();
     const { width } = useWindowDimensions();
-    const navigationRef = useNavigationContainerRef();
-    const [activeRoute, setActiveRoute] = useState('Home');
     const [updateInfo, setUpdateInfo] = useState(null);
     const [downloading, setDownloading] = useState(false);
     const [progress, setProgress] = useState(0);
 
     // Vérifier les mises à jour en ARRIÈRE-PLAN (non-bloquant)
-    // L'écran principal s'affiche immédiatement
     useEffect(() => {
         const checkLater = setTimeout(async () => {
             try {
@@ -37,9 +31,9 @@ const AppNavigator = () => {
                     setUpdateInfo(info);
                 }
             } catch (e) {
-                // Silencieux — ne pas bloquer l'app pour une erreur de check
+                // Silencieux
             }
-        }, 2000); // Attendre 2s après le lancement pour vérifier
+        }, 2000);
 
         return () => clearTimeout(checkLater);
     }, []);
@@ -59,7 +53,7 @@ const AppNavigator = () => {
         }
     };
 
-    // Écran de chargement pendant la vérification auth uniquement
+    // Écran de chargement
     if (loading) {
         return (
             <LoadingSpinner
@@ -69,7 +63,7 @@ const AppNavigator = () => {
         );
     }
 
-    // Écran bloquant de mise à jour requise (affiché après le chargement principal)
+    // Écran bloquant de mise à jour requise
     if (updateInfo?.isUpdateRequired) {
         return (
             <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: '#FFFFFF' }}>
@@ -88,9 +82,6 @@ const AppNavigator = () => {
                         <View style={{ height: 8, width: '100%', backgroundColor: '#E5E7EB', borderRadius: 4, overflow: 'hidden' }}>
                             <View style={{ height: '100%', width: `${progress}%`, backgroundColor: '#1B4F72' }} />
                         </View>
-                        <Text style={{ fontSize: 12, color: '#9CA3AF', marginTop: 12, textAlign: 'center' }}>
-                            Une fois le téléchargement terminé, une fenêtre vous demandera d'installer l'application finale.
-                        </Text>
                     </View>
                 ) : (
                     <TouchableOpacity
@@ -104,10 +95,10 @@ const AppNavigator = () => {
         );
     }
 
-    // Fonction pour obtenir l'écran courant
+    // Render content
     const renderContent = () => {
         if (!isAuthenticated) return <AuthNavigator />;
-        
+
         const isPasswordProvider = user?.providerData?.some(
             (provider) => provider.providerId === 'password'
         );
@@ -121,20 +112,16 @@ const AppNavigator = () => {
 
     const isDesktopWeb = Platform.OS === 'web' && width > 768;
 
-    return (
-        <ResponsiveContainer>
-            {isDesktopWeb && isAuthenticated ? (
-                <WebShell 
-                    activeRoute={activeRoute} 
-                    navigation={navigationRef}
-                >
-                    {renderContent()}
-                </WebShell>
-            ) : (
-                renderContent()
-            )}
-        </ResponsiveContainer>
-    );
+    // On desktop web + authenticated: wrap in WebShell
+    if (isDesktopWeb && isAuthenticated) {
+        return (
+            <WebShell>
+                {renderContent()}
+            </WebShell>
+        );
+    }
+
+    return renderContent();
 };
 
 export default AppNavigator;

@@ -1,16 +1,16 @@
 // =====================================================
 // WebShell — TerangaJob PC (Style LinkedIn Premium)
 // Layout PLEIN ÉCRAN, NavBar fixe, 3 colonnes fluides
+// Navigation via global navigationRef
 // =====================================================
 
-import React, { useState } from 'react';
+import React from 'react';
 import {
     View,
     StyleSheet,
     useWindowDimensions,
     TouchableOpacity,
     Text,
-    ScrollView,
     Image,
     Platform,
     Linking,
@@ -18,12 +18,13 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
+import { navigationRef } from '../../../App';
 import Avatar from '../ui/Avatar';
 
 const APK_URL = 'https://github.com/ashamloud/tj-apk/raw/main/TerangaJob.apk';
 const NAV_H = 56;
 
-const WebShell = ({ children, activeRoute, onNavigate }) => {
+const WebShell = ({ children }) => {
     const { width } = useWindowDimensions();
     const { userData } = useAuth();
     const { colors, isDark } = useTheme();
@@ -36,7 +37,20 @@ const WebShell = ({ children, activeRoute, onNavigate }) => {
         return <>{children}</>;
     }
 
-    const navigate = (route) => { if (onNavigate) onNavigate(route); };
+    // ── Navigate using global ref ──────────────────────
+    const navigate = (route) => {
+        if (!navigationRef.isReady()) return;
+        try {
+            const tabRoutes = ['Home', 'Search', 'CreateTask', 'Messages', 'Profile'];
+            if (tabRoutes.includes(route)) {
+                navigationRef.navigate('MainTabs', { screen: route });
+            } else {
+                navigationRef.navigate(route);
+            }
+        } catch (e) {
+            console.warn('[WebShell] nav error:', e);
+        }
+    };
 
     // ── Design tokens ──────────────────────────────────
     const BG        = isDark ? '#0A0C10' : '#F0F2F5';
@@ -85,26 +99,23 @@ const WebShell = ({ children, activeRoute, onNavigate }) => {
 
                     {/* Nav + Download */}
                     <View style={S.navRight}>
-                        {navItems.map(item => {
-                            const active = activeRoute === item.key;
-                            return (
-                                <TouchableOpacity
-                                    key={item.key}
-                                    style={[S.navBtn, active && { borderBottomColor: PRIMARY, borderBottomWidth: 2 }]}
-                                    onPress={() => navigate(item.key)}
-                                    activeOpacity={0.75}
-                                >
-                                    <MaterialCommunityIcons
-                                        name={active ? item.activeIcon : item.icon}
-                                        size={22}
-                                        color={active ? PRIMARY : MUTED}
-                                    />
-                                    <Text style={[S.navLabel, { color: active ? PRIMARY : MUTED, fontWeight: active ? '700' : '400' }]}>
-                                        {item.label}
-                                    </Text>
-                                </TouchableOpacity>
-                            );
-                        })}
+                        {navItems.map(item => (
+                            <TouchableOpacity
+                                key={item.key}
+                                style={S.navBtn}
+                                onPress={() => navigate(item.key)}
+                                activeOpacity={0.7}
+                            >
+                                <MaterialCommunityIcons
+                                    name={item.icon}
+                                    size={22}
+                                    color={MUTED}
+                                />
+                                <Text style={[S.navLabel, { color: MUTED }]}>
+                                    {item.label}
+                                </Text>
+                            </TouchableOpacity>
+                        ))}
 
                         <View style={[S.sep, { backgroundColor: BORDER }]} />
 
@@ -122,11 +133,7 @@ const WebShell = ({ children, activeRoute, onNavigate }) => {
             </View>
 
             {/* ──────────── CONTENT ──────────── */}
-            <ScrollView
-                style={{ marginTop: NAV_H }}
-                contentContainerStyle={[S.scroll, { paddingTop: 20 }]}
-                showsVerticalScrollIndicator={false}
-            >
+            <View style={[S.contentArea, { paddingTop: NAV_H }]}>
                 <View style={S.layout}>
 
                     {/* LEFT SIDEBAR */}
@@ -145,7 +152,7 @@ const WebShell = ({ children, activeRoute, onNavigate }) => {
                                     </Text>
                                 </View>
                                 <View style={[S.hr, { backgroundColor: BORDER, marginTop: 10, marginBottom: 0 }]} />
-                                <View style={[S.walletRow, { borderBottomColor: BORDER }]}>
+                                <View style={S.walletRow}>
                                     <Text style={[S.walletLabel, { color: MUTED }]}>Solde Wallet</Text>
                                     <Text style={[S.walletVal, { color: PRIMARY }]}>
                                         {(userData?.walletBalance || 0).toLocaleString()} FCFA
@@ -154,9 +161,9 @@ const WebShell = ({ children, activeRoute, onNavigate }) => {
                                 <View style={[S.hr, { backgroundColor: BORDER, marginBottom: 10 }]} />
                                 {/* Quick links */}
                                 {[
-                                    { icon: 'wallet-plus-outline', label: 'Recharger',  color: PRIMARY,  route: 'Profile' },
-                                    { icon: 'bank-transfer-out',   label: 'Retirer',    color: SUCCESS,  route: 'Profile' },
-                                    { icon: 'clipboard-list',      label: 'Mes Tâches', color: WARN,     route: 'MyTasks' },
+                                    { icon: 'wallet-plus-outline', label: 'Recharger',  color: PRIMARY,   route: 'Profile' },
+                                    { icon: 'bank-transfer-out',   label: 'Retirer',    color: SUCCESS,   route: 'Profile' },
+                                    { icon: 'clipboard-list',      label: 'Mes Tâches', color: WARN,      route: 'MyTasks' },
                                     { icon: 'account-group',       label: 'Parrainage', color: '#9B59B6', route: 'Profile' },
                                 ].map(a => (
                                     <TouchableOpacity key={a.label} style={S.quickLink} onPress={() => navigate(a.route)} activeOpacity={0.7}>
@@ -171,8 +178,8 @@ const WebShell = ({ children, activeRoute, onNavigate }) => {
                         </View>
                     )}
 
-                    {/* CENTRAL FEED */}
-                    <View style={[S.feed, { backgroundColor: 'transparent' }]}>
+                    {/* CENTRAL FEED — the actual navigator screens render here */}
+                    <View style={S.feed}>
                         {/* Publish bar */}
                         <TouchableOpacity
                             style={[S.publishBar, { backgroundColor: SURFACE, borderColor: BORDER }]}
@@ -186,8 +193,10 @@ const WebShell = ({ children, activeRoute, onNavigate }) => {
                             </View>
                         </TouchableOpacity>
 
-                        {/* Feed content */}
-                        <View>{children}</View>
+                        {/* Feed content (HomeScreen / SearchScreen / etc. with their own FlatList) */}
+                        <View style={{ flex: 1 }}>
+                            {children}
+                        </View>
                     </View>
 
                     {/* RIGHT SIDEBAR */}
@@ -203,7 +212,7 @@ const WebShell = ({ children, activeRoute, onNavigate }) => {
                                     Profitez de l'expérience complète TerangaJob sur votre smartphone Android.
                                 </Text>
                                 <TouchableOpacity
-                                    style={[S.dlFull]}
+                                    style={S.dlFull}
                                     onPress={() => Linking.openURL(APK_URL)}
                                     activeOpacity={0.85}
                                 >
@@ -212,7 +221,7 @@ const WebShell = ({ children, activeRoute, onNavigate }) => {
                                 </TouchableOpacity>
                             </View>
 
-                            {/* Trending */}
+                            {/* Categories */}
                             <View style={[S.card, { backgroundColor: SURFACE, borderColor: BORDER, padding: 16, marginBottom: 10 }]}>
                                 <Text style={[S.wTitle, { color: TEXT }]}>Catégories populaires</Text>
                                 {[
@@ -240,7 +249,7 @@ const WebShell = ({ children, activeRoute, onNavigate }) => {
                                     { icon: 'cash-multiple',         label: 'Comment retirer',       color: SUCCESS },
                                     { icon: 'help-circle-outline',   label: "Centre d'aide",         color: WARN },
                                 ].map(r => (
-                                    <TouchableOpacity key={r.label} style={S.resRow}>
+                                    <TouchableOpacity key={r.label} style={S.resRow} activeOpacity={0.75}>
                                         <MaterialCommunityIcons name={r.icon} size={15} color={r.color} />
                                         <Text style={[S.resLabel, { color: TEXT }]}>{r.label}</Text>
                                     </TouchableOpacity>
@@ -252,13 +261,13 @@ const WebShell = ({ children, activeRoute, onNavigate }) => {
                         </View>
                     )}
                 </View>
-            </ScrollView>
+            </View>
         </View>
     );
 };
 
 const S = StyleSheet.create({
-    // ── Nav ─────────────────────────────────────────────
+    // ── Top Nav ──────────────────────────────────────────
     topNav: {
         position: 'fixed', top: 0, left: 0, right: 0,
         height: NAV_H,
@@ -274,7 +283,7 @@ const S = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingHorizontal: 20,
+        paddingHorizontal: 24,
         flex: 1,
     },
     navLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
@@ -290,7 +299,7 @@ const S = StyleSheet.create({
     navBtn: {
         alignItems: 'center', justifyContent: 'center',
         paddingHorizontal: 16, height: NAV_H,
-        borderBottomWidth: 2, borderBottomColor: 'transparent', gap: 2,
+        gap: 2,
     },
     navLabel: { fontSize: 11 },
     sep: { width: 1, height: 26, marginHorizontal: 8 },
@@ -301,23 +310,26 @@ const S = StyleSheet.create({
     },
     dlBtnTxt: { color: '#FFF', fontSize: 13, fontWeight: '700' },
 
-    // ── Layout ────────────────────────────────────────────
-    scroll: { paddingBottom: 48 },
+    // ── Content Area ─────────────────────────────────────
+    contentArea: {
+        flex: 1,
+    },
     layout: {
+        flex: 1,
         flexDirection: 'row',
         justifyContent: 'center',
         width: '100%',
         paddingHorizontal: 16,
         gap: 16,
-        alignItems: 'flex-start',
+        alignItems: 'stretch',
     },
 
     // ── Sidebars ──────────────────────────────────────────
-    sideL: { width: 240, flexShrink: 0 },
-    sideR: { width: 300, flexShrink: 0 },
+    sideL: { width: 240, flexShrink: 0, paddingTop: 16 },
+    sideR: { width: 300, flexShrink: 0, paddingTop: 16, overflow: 'auto' },
 
     // ── Feed ──────────────────────────────────────────────
-    feed: { flex: 1, minWidth: 0, maxWidth: 680 },
+    feed: { flex: 1, minWidth: 0, maxWidth: 680, paddingTop: 16 },
 
     // ── Cards ─────────────────────────────────────────────
     card: {
@@ -372,7 +384,7 @@ const S = StyleSheet.create({
         paddingVertical: 8, gap: 10,
     },
     tIcon: { width: 30, height: 30, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-    tLabel: { fontSize: 13, fontWeight: '500' },
+    tLabel: { fontSize: 13, fontWeight: '500', flex: 1 },
     resRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, gap: 8 },
     resLabel: { fontSize: 13, fontWeight: '500' },
 });
