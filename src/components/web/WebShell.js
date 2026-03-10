@@ -58,15 +58,15 @@ const WebShell = ({ children }) => {
     };
 
     // ── Design tokens ──────────────────────────────────
-    const BG        = isDark ? '#0A0C10' : '#F0F2F5';
-    const SURFACE   = isDark ? '#1E2128' : '#FFFFFF';
-    const BORDER    = isDark ? '#2C3038' : '#E3E6EA';
-    const TEXT      = isDark ? '#E8EAED' : '#1C2331';
-    const MUTED     = isDark ? '#8A9099' : '#6B7280';
-    const PRIMARY   = '#1B4F72';
-    const SECONDARY = '#2E86C1';
-    const SUCCESS   = '#27AE60';
-    const WARN      = '#F39C12';
+    const BG        = isDark ? '#0D0F14' : '#F0F2F5';
+    const SURFACE   = isDark ? '#1A1D27' : '#FFFFFF';
+    const BORDER    = isDark ? '#2D3348' : '#E3E6EA';
+    const TEXT      = isDark ? '#F1F5F9' : '#1C2331';
+    const MUTED     = isDark ? '#64748B' : '#6B7280';
+    const PRIMARY   = colors.primary;
+    const SECONDARY = isDark ? '#818CF8' : '#2E86C1';
+    const SUCCESS   = colors.success;
+    const WARN      = colors.warning;
 
     const navItems = [
         { key: 'Home',          icon: 'home-outline',     activeIcon: 'home',          label: 'Accueil' },

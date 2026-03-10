@@ -44,45 +44,45 @@ export const lightColors = {
     placeholder: '#AEB6BF',
 };
 
-// Thème sombre — Bleu foncé dark
+// Thème sombre — Premium Dark (tons chauds + contrastes modernes)
 export const darkColors = {
-    primary: '#5DADE2',
-    primarySurface: '#152642',
-    accent: '#F1948A',
-    success: '#58D68D',
-    info: '#5DADE2',
-    warning: '#F4D03F',
-    secondary: '#F4D03F',
-    error: '#F1948A',
-    verified: '#5DADE2',
-    online: '#58D68D',
-    urgent: '#F1948A',
-    urgentBackground: '#3D1111',
-    primaryLight: '#1A3350',
+    primary: '#60A5FA',          // Bleu clair lumineux
+    primarySurface: '#1E293B',   // Surface primaire riche
+    accent: '#FB7185',           // Rose corail vibrant
+    success: '#34D399',          // Vert émeraude doux
+    info: '#60A5FA',
+    warning: '#FBBF24',          // Ambre chaud
+    secondary: '#FBBF24',
+    error: '#F87171',            // Rouge doux
+    verified: '#60A5FA',
+    online: '#34D399',
+    urgent: '#FB7185',
+    urgentBackground: '#2D1B1B',
+    primaryLight: '#1E3A5F',
     offline: '#6B7280',
-    overlay: 'rgba(0,0,0,0.7)',
+    overlay: 'rgba(0,0,0,0.75)',
 
-    // Fonds — Noir épuré
-    white: '#1A1D26',
-    background: '#111318',
-    card: '#1E2128',
-    surface: '#252830',
-    unreadBackground: '#152642',
+    // Fonds — Noir chaud avec profondeur
+    white: '#1A1D27',            // Cartes / surfaces élevées
+    background: '#0F1117',       // Fond principal très sombre
+    card: '#1E2030',             // Cartes
+    surface: '#252836',          // Surface interactive
+    unreadBackground: '#1E293B',
 
-    // Textes
+    // Textes — Hiérarchie claire
     black: '#000000',
-    textPrimary: '#ECF0F1',
-    textSecondary: '#BDC3C7',
-    textLight: '#839192',
+    textPrimary: '#F1F5F9',       // Blanc cassé élégant
+    textSecondary: '#94A3B8',     // Gris bleuté lisible
+    textLight: '#64748B',         // Gris subtil
     textOnPrimary: '#FFFFFF',
     textOnAccent: '#FFFFFF',
-    textOnSecondary: '#ECF0F1',
-    textOnSurface: '#ECF0F1',
+    textOnSecondary: '#F1F5F9',
+    textOnSurface: '#F1F5F9',
 
-    // UI
-    border: '#2C3038',
-    divider: '#252830',
-    placeholder: '#6B7280',
+    // UI — Bordures subtiles
+    border: '#2D3348',            // Bordure visible mais douce
+    divider: '#252836',           // Séparateur discret
+    placeholder: '#4B5563',
 };
 
 // Export par défaut (light par défaut)
