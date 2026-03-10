@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
-    Alert, ActivityIndicator, Platform,
+    Alert, ActivityIndicator, Platform, Share, Linking,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -283,6 +283,48 @@ const TaskDetailScreen = ({ route, navigation }) => {
         navigation.navigate('PublicProfile', { userId: uid });
     };
 
+    const handleShare = async () => {
+        const shareUrl = `https://terangajob.netlify.app`;
+        const budget = task.budget ? `${task.budget.toLocaleString()} FCFA` : 'Négociable';
+        const shareMessage = `🔧 ${task.title}\n💰 ${budget}\n📍 ${task.region || 'Sénégal'}\n\nDécouvrez cette tâche sur TerangaJob :\n${shareUrl}`;
+
+        if (Platform.OS === 'web') {
+            // Web: copy to clipboard + WhatsApp option
+            Alert.alert(
+                'Partager cette tâche',
+                '',
+                [
+                    {
+                        text: '📋 Copier le lien',
+                        onPress: () => {
+                            if (navigator.clipboard) {
+                                navigator.clipboard.writeText(shareMessage);
+                                Alert.alert('Copié !', 'Le texte a été copié dans le presse-papier.');
+                            }
+                        },
+                    },
+                    {
+                        text: 'WhatsApp',
+                        onPress: () => {
+                            Linking.openURL(`https://wa.me/?text=${encodeURIComponent(shareMessage)}`);
+                        },
+                    },
+                    { text: 'Annuler', style: 'cancel' },
+                ]
+            );
+        } else {
+            // Mobile: native share sheet
+            try {
+                await Share.share({
+                    message: shareMessage,
+                    title: task.title,
+                });
+            } catch (e) {
+                // User cancelled
+            }
+        }
+    };
+
     if (loading) {
         return (
             <View style={styles.loadingContainer}>
@@ -307,13 +349,16 @@ const TaskDetailScreen = ({ route, navigation }) => {
                     <MaterialCommunityIcons name="arrow-left" size={24} color={colors.textPrimary} />
                 </TouchableOpacity>
                 <Text style={styles.navTitle}>Détail de la tâche</Text>
-                {!isOwner ? (
-                    <TouchableOpacity onPress={handleReport} style={styles.backBtn}>
-                        <MaterialCommunityIcons name="flag-outline" size={22} color={colors.error} />
+                <View style={{ flexDirection: 'row', gap: 4 }}>
+                    <TouchableOpacity onPress={handleShare} style={styles.backBtn}>
+                        <MaterialCommunityIcons name="share-variant-outline" size={20} color={colors.primary} />
                     </TouchableOpacity>
-                ) : (
-                    <View style={styles.backBtn} />
-                )}
+                    {!isOwner && (
+                        <TouchableOpacity onPress={handleReport} style={styles.backBtn}>
+                            <MaterialCommunityIcons name="flag-outline" size={20} color={colors.error} />
+                        </TouchableOpacity>
+                    )}
+                </View>
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>

@@ -74,23 +74,11 @@ const RegisterScreen = ({ navigation }) => {
         scopes: ['openid', 'profile', 'email'],
     });
 
-    // Afficher le redirect URI dans les logs pour aider l'utilisateur
-    React.useEffect(() => {
-        if (request) {
-            console.log("[Google Auth - Register] Redirect URI:", request.redirectUri);
-        }
-    }, [request]);
-
     React.useEffect(() => {
         if (response?.type === 'success') {
             const { id_token, access_token } = response.params;
             const idToken = id_token || response.authentication?.idToken;
             const accessToken = access_token || response.authentication?.accessToken;
-
-            console.log('[Google Auth - Register] Response success:', {
-                hasIdToken: !!idToken,
-                hasAccessToken: !!accessToken
-            });
 
             if (idToken) {
                 handleGoogleLogin(idToken, null);

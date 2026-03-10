@@ -72,12 +72,6 @@ const LoginScreen = ({ navigation }) => {
     });
 
     React.useEffect(() => {
-        if (request) {
-            console.log("[Google Auth] Redirect URI:", request.redirectUri);
-        }
-    }, [request]);
-
-    React.useEffect(() => {
         if (response?.type === 'success') {
             const { id_token, access_token } = response.params;
             const idToken = id_token || response.authentication?.idToken;

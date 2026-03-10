@@ -44,18 +44,6 @@ const PublicProfileScreen = ({ route, navigation }) => {
     const [liking, setLiking] = useState(false);
     const [startingChat, setStartingChat] = useState(false);
 
-    // Debug pour la visibilité du bouton like
-    useEffect(() => {
-        console.log('[PublicProfileScreen] States:', {
-            hasCurrentUser: !!currentUser,
-            currentUserId: currentUser?.uid,
-            targetUserId: userId,
-            isSameUser: currentUser?.uid === userId,
-            isLiked,
-            likesCount
-        });
-    }, [currentUser, userId, isLiked, likesCount]);
-
     const styles = getStyles(colors, insets);
 
     const loadProfileData = useCallback(async () => {
