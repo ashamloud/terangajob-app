@@ -205,7 +205,8 @@ const getStyles = (colors) => StyleSheet.create({
     card: {
         backgroundColor: colors.card,
         borderRadius: 14,
-        marginVertical: 6,
+        marginVertical: 8,
+        marginHorizontal: 4,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.06,

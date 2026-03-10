@@ -143,7 +143,7 @@ const WebShell = ({ children }) => {
                             <View style={[S.card, { backgroundColor: SURFACE, borderColor: BORDER, marginBottom: 10 }]}>
                                 <View style={[S.banner, { backgroundColor: PRIMARY }]} />
                                 <View style={[S.avatarRing, { borderColor: SURFACE }]}>
-                                    <Avatar size={68} source={userData?.profileImage} name={userData?.firstName || 'U'} />
+                                    <Avatar size={68} photoURL={userData?.profileImage} firstName={userData?.firstName || 'U'} />
                                 </View>
                                 <View style={{ alignItems: 'center', paddingHorizontal: 14, paddingBottom: 0, paddingTop: 6 }}>
                                     <Text style={[S.pName, { color: TEXT }]}>{userData?.firstName} {userData?.lastName}</Text>
@@ -186,7 +186,7 @@ const WebShell = ({ children }) => {
                             onPress={() => navigate('CreateTask')}
                             activeOpacity={0.85}
                         >
-                            <Avatar size={40} source={userData?.profileImage} name={userData?.firstName || 'U'} />
+                            <Avatar size={40} photoURL={userData?.profileImage} firstName={userData?.firstName || 'U'} />
                             <View style={[S.publishInput, { backgroundColor: isDark ? '#252830' : '#F3F4F8', borderColor: isDark ? '#3A3D48' : '#D5D8DC' }]}>
                                 <Text style={[S.publishPH, { color: MUTED }]}>Publiez une nouvelle tâche…</Text>
                                 <MaterialCommunityIcons name="plus-circle" size={20} color={PRIMARY} />
