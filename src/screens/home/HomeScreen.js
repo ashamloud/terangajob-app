@@ -14,6 +14,7 @@ import {
     RefreshControl,
     ActivityIndicator,
     useWindowDimensions,
+    Platform,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -42,7 +43,8 @@ const HomeScreen = ({ navigation }) => {
 
     const styles = getStyles(colors, insets);
     const { width } = useWindowDimensions();
-    const numColumns = width > 768 ? 2 : 1;
+    const isDesktopWeb = Platform.OS === 'web' && width > 768;
+    const numColumns = isDesktopWeb ? 1 : (width > 768 ? 2 : 1);
 
     useEffect(() => {
         // 1. Charger immédiatement depuis le cache (stale-while-revalidate)
@@ -97,89 +99,94 @@ const HomeScreen = ({ navigation }) => {
         <>
             <StatusBar style={isDark ? 'light' : 'dark'} />
 
-            {/* Header */}
-            <View style={styles.header}>
-                <View style={styles.headerTop}>
-                    <TouchableOpacity
-                        style={styles.userInfo}
-                        onPress={() => navigation.navigate('Profile')}
-                    >
-                        <Avatar
-                            photoURL={userData?.photoURL}
-                            firstName={userData?.prenom}
-                            lastName={userData?.nom}
-                            size={44}
-                            isOnline={true}
-                            showStatus={true}
-                        />
-                        <View style={styles.greeting}>
-                            <Text style={styles.greetingLabel}>Bonjour 👋</Text>
-                            <Text style={styles.greetingName}>
-                                {userData?.prenom || 'Utilisateur'}
-                            </Text>
-                        </View>
-                    </TouchableOpacity>
-
-                    <View style={styles.headerActions}>
-                        <TouchableOpacity
-                            onPress={() => navigation.navigate('Notifications')}
-                            style={styles.iconButton}
-                        >
-                            <MaterialCommunityIcons name="bell-outline" size={22} color={colors.textPrimary} />
-                            {unreadNotifs > 0 && (
-                                <View style={styles.notifBadge}>
-                                    <Text style={styles.notifBadgeText}>
-                                        {unreadNotifs > 9 ? '9+' : unreadNotifs}
+            {/* Sur desktop web, le header/wallet/quickActions/searchBar sont dans le WebShell */}
+            {!isDesktopWeb && (
+                <>
+                    {/* Header */}
+                    <View style={styles.header}>
+                        <View style={styles.headerTop}>
+                            <TouchableOpacity
+                                style={styles.userInfo}
+                                onPress={() => navigation.navigate('Profile')}
+                            >
+                                <Avatar
+                                    photoURL={userData?.photoURL}
+                                    firstName={userData?.prenom}
+                                    lastName={userData?.nom}
+                                    size={44}
+                                    isOnline={true}
+                                    showStatus={true}
+                                />
+                                <View style={styles.greeting}>
+                                    <Text style={styles.greetingLabel}>Bonjour 👋</Text>
+                                    <Text style={styles.greetingName}>
+                                        {userData?.prenom || 'Utilisateur'}
                                     </Text>
                                 </View>
-                            )}
-                        </TouchableOpacity>
-                    </View>
-                </View>
-            </View>
+                            </TouchableOpacity>
 
-            {/* Carte Solde */}
-            <TouchableOpacity
-                style={styles.balanceCard}
-                onPress={() => navigation.navigate('Profile', { screen: 'Wallet' })}
-                activeOpacity={0.9}
-            >
-                <View style={styles.balanceTop}>
-                    <Text style={styles.balanceLabel}>Solde disponible</Text>
-                    <MaterialCommunityIcons name="chevron-right" size={20} color="rgba(255,255,255,0.7)" />
-                </View>
-                <Text style={styles.balanceAmount}>
-                    {(userData?.walletBalance || 0).toLocaleString()} <Text style={styles.balanceCurrency}>FCFA</Text>
-                </Text>
-            </TouchableOpacity>
-
-            {/* Actions rapides circulaires */}
-            <View style={styles.quickActionsRow}>
-                {quickActions.map((action, index) => (
-                    <TouchableOpacity
-                        key={index}
-                        style={styles.quickAction}
-                        onPress={action.onPress}
-                        activeOpacity={0.7}
-                    >
-                        <View style={[styles.quickActionIcon, { backgroundColor: action.color + '12' }]}>
-                            <MaterialCommunityIcons name={action.icon} size={24} color={action.color} />
+                            <View style={styles.headerActions}>
+                                <TouchableOpacity
+                                    onPress={() => navigation.navigate('Notifications')}
+                                    style={styles.iconButton}
+                                >
+                                    <MaterialCommunityIcons name="bell-outline" size={22} color={colors.textPrimary} />
+                                    {unreadNotifs > 0 && (
+                                        <View style={styles.notifBadge}>
+                                            <Text style={styles.notifBadgeText}>
+                                                {unreadNotifs > 9 ? '9+' : unreadNotifs}
+                                            </Text>
+                                        </View>
+                                    )}
+                                </TouchableOpacity>
+                            </View>
                         </View>
-                        <Text style={styles.quickActionLabel}>{action.label}</Text>
+                    </View>
+
+                    {/* Carte Solde */}
+                    <TouchableOpacity
+                        style={styles.balanceCard}
+                        onPress={() => navigation.navigate('Profile', { screen: 'Wallet' })}
+                        activeOpacity={0.9}
+                    >
+                        <View style={styles.balanceTop}>
+                            <Text style={styles.balanceLabel}>Solde disponible</Text>
+                            <MaterialCommunityIcons name="chevron-right" size={20} color="rgba(255,255,255,0.7)" />
+                        </View>
+                        <Text style={styles.balanceAmount}>
+                            {(userData?.walletBalance || 0).toLocaleString()} <Text style={styles.balanceCurrency}>FCFA</Text>
+                        </Text>
                     </TouchableOpacity>
-                ))}
-            </View>
 
-            {/* Barre de recherche */}
-            <TouchableOpacity
-                style={styles.searchBar}
-                onPress={() => navigation.navigate('Search')}
-            >
-                <MaterialCommunityIcons name="magnify" size={20} color={colors.textLight} />
-                <Text style={styles.searchPlaceholder}>{i18n.t('search.placeholder')}</Text>
-            </TouchableOpacity>
+                    {/* Actions rapides circulaires */}
+                    <View style={styles.quickActionsRow}>
+                        {quickActions.map((action, index) => (
+                            <TouchableOpacity
+                                key={index}
+                                style={styles.quickAction}
+                                onPress={action.onPress}
+                                activeOpacity={0.7}
+                            >
+                                <View style={[styles.quickActionIcon, { backgroundColor: action.color + '12' }]}>
+                                    <MaterialCommunityIcons name={action.icon} size={24} color={action.color} />
+                                </View>
+                                <Text style={styles.quickActionLabel}>{action.label}</Text>
+                            </TouchableOpacity>
+                        ))}
+                    </View>
 
-            {/* Catégories */}
+                    {/* Barre de recherche */}
+                    <TouchableOpacity
+                        style={styles.searchBar}
+                        onPress={() => navigation.navigate('Search')}
+                    >
+                        <MaterialCommunityIcons name="magnify" size={20} color={colors.textLight} />
+                        <Text style={styles.searchPlaceholder}>{i18n.t('search.placeholder')}</Text>
+                    </TouchableOpacity>
+                </>
+            )}
+
+            {/* Catégories — visible partout */}
             <View style={styles.section}>
                 <View style={styles.sectionHeader}>
                     <Text style={styles.sectionTitle}>{i18n.t('home.categories')}</Text>
@@ -253,15 +260,19 @@ const HomeScreen = ({ navigation }) => {
         );
     }
 
+    // On web: use View instead of SafeAreaView (no native safe areas)
+    const Container = isDesktopWeb ? View : SafeAreaView;
+    const containerProps = isDesktopWeb ? {} : { edges: ['top'] };
+
     return (
-        <SafeAreaView style={styles.container} edges={['top']}>
+        <Container style={[styles.container, isDesktopWeb && { backgroundColor: 'transparent' }]} {...containerProps}>
             <FlatList
                 key={numColumns}
                 data={tasks}
                 keyExtractor={(item) => item.id}
                 numColumns={numColumns}
                 renderItem={({ item }) => (
-                    <View style={numColumns > 1 ? { flex: 0.5 } : null}>
+                    <View style={{ flex: 1, paddingHorizontal: isDesktopWeb ? 2 : 0 }}>
                         <TaskCard
                             task={item}
                             onPress={() => navigation.navigate('TaskDetail', { taskId: item.id })}
@@ -270,14 +281,14 @@ const HomeScreen = ({ navigation }) => {
                 )}
                 ListHeaderComponent={renderHeader}
                 ListHeaderComponentStyle={numColumns > 1 ? { alignSelf: 'center', width: '100%' } : null}
-                ListFooterComponent={renderFooter}
+                ListFooterComponent={!isDesktopWeb ? renderFooter : null}
                 ListEmptyComponent={renderEmpty}
-                contentContainerStyle={styles.listContent}
+                contentContainerStyle={[styles.listContent, isDesktopWeb && { paddingHorizontal: 0 }]}
                 refreshControl={
                     <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
                 }
             />
-        </SafeAreaView>
+        </Container>
     );
 };
 

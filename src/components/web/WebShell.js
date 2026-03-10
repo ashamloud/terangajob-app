@@ -38,12 +38,17 @@ const WebShell = ({ children }) => {
     }
 
     // ── Navigate using global ref ──────────────────────
-    const navigate = (route) => {
+    const navigate = (route, subScreen) => {
         if (!navigationRef.isReady()) return;
         try {
             const tabRoutes = ['Home', 'Search', 'CreateTask', 'Messages', 'Profile'];
             if (tabRoutes.includes(route)) {
-                navigationRef.navigate('MainTabs', { screen: route });
+                if (subScreen) {
+                    // Navigate to a tab, then to a sub-screen inside it
+                    navigationRef.navigate('MainTabs', { screen: route, params: { screen: subScreen } });
+                } else {
+                    navigationRef.navigate('MainTabs', { screen: route });
+                }
             } else {
                 navigationRef.navigate(route);
             }
@@ -143,10 +148,10 @@ const WebShell = ({ children }) => {
                             <View style={[S.card, { backgroundColor: SURFACE, borderColor: BORDER, marginBottom: 10 }]}>
                                 <View style={[S.banner, { backgroundColor: PRIMARY }]} />
                                 <View style={[S.avatarRing, { borderColor: SURFACE }]}>
-                                    <Avatar size={68} photoURL={userData?.profileImage} firstName={userData?.firstName || 'U'} />
+                                    <Avatar size={68} photoURL={userData?.photoURL} firstName={userData?.prenom || 'U'} />
                                 </View>
                                 <View style={{ alignItems: 'center', paddingHorizontal: 14, paddingBottom: 0, paddingTop: 6 }}>
-                                    <Text style={[S.pName, { color: TEXT }]}>{userData?.firstName} {userData?.lastName}</Text>
+                                    <Text style={[S.pName, { color: TEXT }]}>{userData?.prenom} {userData?.nom}</Text>
                                     <Text style={[S.pRole, { color: MUTED }]}>
                                         {userData?.isVerified ? '✓ Vérifié' : 'Membre TerangaJob'}
                                     </Text>
@@ -161,12 +166,12 @@ const WebShell = ({ children }) => {
                                 <View style={[S.hr, { backgroundColor: BORDER, marginBottom: 10 }]} />
                                 {/* Quick links */}
                                 {[
-                                    { icon: 'wallet-plus-outline', label: 'Recharger',  color: PRIMARY,   route: 'Profile' },
-                                    { icon: 'bank-transfer-out',   label: 'Retirer',    color: SUCCESS,   route: 'Profile' },
+                                    { icon: 'wallet-plus-outline', label: 'Recharger',  color: PRIMARY,   screen: 'Deposit' },
+                                    { icon: 'bank-transfer-out',   label: 'Retirer',    color: SUCCESS,   screen: 'Withdraw' },
                                     { icon: 'clipboard-list',      label: 'Mes Tâches', color: WARN,      route: 'MyTasks' },
-                                    { icon: 'account-group',       label: 'Parrainage', color: '#9B59B6', route: 'Profile' },
+                                    { icon: 'account-group',       label: 'Parrainage', color: '#9B59B6', screen: 'Referral' },
                                 ].map(a => (
-                                    <TouchableOpacity key={a.label} style={S.quickLink} onPress={() => navigate(a.route)} activeOpacity={0.7}>
+                                    <TouchableOpacity key={a.label} style={S.quickLink} onPress={() => a.screen ? navigate('Profile', a.screen) : navigate(a.route)} activeOpacity={0.7}>
                                         <View style={[S.qIcon, { backgroundColor: a.color + '18' }]}>
                                             <MaterialCommunityIcons name={a.icon} size={17} color={a.color} />
                                         </View>
@@ -186,7 +191,7 @@ const WebShell = ({ children }) => {
                             onPress={() => navigate('CreateTask')}
                             activeOpacity={0.85}
                         >
-                            <Avatar size={40} photoURL={userData?.profileImage} firstName={userData?.firstName || 'U'} />
+                            <Avatar size={40} photoURL={userData?.photoURL} firstName={userData?.prenom || 'U'} />
                             <View style={[S.publishInput, { backgroundColor: isDark ? '#252830' : '#F3F4F8', borderColor: isDark ? '#3A3D48' : '#D5D8DC' }]}>
                                 <Text style={[S.publishPH, { color: MUTED }]}>Publiez une nouvelle tâche…</Text>
                                 <MaterialCommunityIcons name="plus-circle" size={20} color={PRIMARY} />
