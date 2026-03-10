@@ -4,7 +4,7 @@
 // ===========================================
 
 import React, { createContext, useState, useEffect, useContext } from 'react';
-import { View, Text, StyleSheet, Animated } from 'react-native';
+import { View, Text, StyleSheet, Animated, Platform } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import colors from '../constants/colors';
 
@@ -34,13 +34,13 @@ export const NetworkProvider = ({ children }) => {
                         Animated.timing(slideAnim, {
                             toValue: 0,
                             duration: 300,
-                            useNativeDriver: true,
+                            useNativeDriver: Platform.OS !== 'web',
                         }).start();
                     } else {
                         Animated.timing(slideAnim, {
                             toValue: -50,
                             duration: 300,
-                            useNativeDriver: true,
+                            useNativeDriver: Platform.OS !== 'web',
                         }).start(() => setShowBanner(false));
                     }
                 });

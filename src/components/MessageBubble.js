@@ -4,7 +4,7 @@
 // ===========================================
 
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, Image, TouchableOpacity, Animated, Alert } from 'react-native';
+import { View, Text, StyleSheet, Image, TouchableOpacity, Animated, Alert, Platform } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../contexts/ThemeContext';
 import * as Audio from 'expo-audio';
@@ -187,8 +187,8 @@ const AudioBubble = ({ message, isMe, colors, styles, formatTime, onLongPress, c
                 return Animated.loop(
                     Animated.sequence([
                         Animated.delay(delay),
-                        Animated.timing(anim, { toValue: 1.2, duration: 350, useNativeDriver: true }),
-                        Animated.timing(anim, { toValue: 0.3, duration: 350, useNativeDriver: true }),
+                        Animated.timing(anim, { toValue: 1.2, duration: 350, useNativeDriver: Platform.OS !== 'web' }),
+                        Animated.timing(anim, { toValue: 0.3, duration: 350, useNativeDriver: Platform.OS !== 'web' }),
                     ])
                 );
             });
@@ -196,8 +196,8 @@ const AudioBubble = ({ message, isMe, colors, styles, formatTime, onLongPress, c
 
             const pulseLoop = Animated.loop(
                 Animated.sequence([
-                    Animated.timing(pulseAnim, { toValue: 1.15, duration: 500, useNativeDriver: true }),
-                    Animated.timing(pulseAnim, { toValue: 1, duration: 500, useNativeDriver: true }),
+                    Animated.timing(pulseAnim, { toValue: 1.15, duration: 500, useNativeDriver: Platform.OS !== 'web' }),
+                    Animated.timing(pulseAnim, { toValue: 1, duration: 500, useNativeDriver: Platform.OS !== 'web' }),
                 ])
             );
             pulseLoop.start();
@@ -209,9 +209,9 @@ const AudioBubble = ({ message, isMe, colors, styles, formatTime, onLongPress, c
             animRefs.current = [];
 
             waveAnims.forEach(a => {
-                Animated.spring(a, { toValue: isPaused ? 0.7 : 0.4, useNativeDriver: true }).start();
+                Animated.spring(a, { toValue: isPaused ? 0.7 : 0.4, useNativeDriver: Platform.OS !== 'web' }).start();
             });
-            Animated.spring(pulseAnim, { toValue: 1, useNativeDriver: true }).start();
+            Animated.spring(pulseAnim, { toValue: 1, useNativeDriver: Platform.OS !== 'web' }).start();
         }
 
         return () => {
