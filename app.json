@@ -32,7 +32,16 @@
       ]
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "name": "TerangaJob",
+      "shortName": "TerangaJob",
+      "description": "Trouvez des prestataires de confiance ou proposez vos services au Sénégal. Plateforme de mise en relation 100% sénégalaise.",
+      "lang": "fr",
+      "themeColor": "#1B4F72",
+      "backgroundColor": "#1B4F72",
+      "display": "standalone",
+      "orientation": "any",
+      "startUrl": "/"
     },
     "plugins": [
       "expo-localization",
