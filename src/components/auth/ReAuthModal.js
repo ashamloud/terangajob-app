@@ -132,7 +132,7 @@ const ReAuthModal = ({ visible, onClose, onSuccess, actionDescription }) => {
                                 disabled={loading || !request}
                             >
                                 {loading ? (
-                                    <ActivityIndicator color="#0CB7F2" size="small" />
+                                    <ActivityIndicator color={colors.primary} size="small" />
                                 ) : (
                                     <>
                                         <MaterialCommunityIcons name="google" size={24} color="#DB4437" />
