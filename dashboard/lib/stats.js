@@ -5,7 +5,7 @@ export const getDashboardStats = async () => {
     try {
         const usersRef = collection(db, 'users');
         const tasksRef = collection(db, 'tasks');
-        const escrowRef = collection(db, 'escrow');
+        const escrowRef = collection(db, 'escrows');
         const reportsRef = collection(db, 'reports');
         const withdrawalsRef = collection(db, 'withdrawals'); // Ajouté
         const pendingRef = query(usersRef, where('verificationStatus', '==', 'pending'));
