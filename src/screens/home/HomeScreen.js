@@ -27,6 +27,7 @@ import TaskCard from '../../components/TaskCard';
 import useNotifications from '../../hooks/useNotifications';
 import { subscribeToTasks } from '../../services/taskService';
 import { cacheGet, cacheSet, CACHE_KEYS } from '../../services/cacheService';
+import useFavorites from '../../hooks/useFavorites';
 
 import categories from '../../constants/categories';
 import i18n from '../../i18n';
@@ -40,6 +41,7 @@ const HomeScreen = ({ navigation }) => {
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const { unreadCount: unreadNotifs } = useNotifications();
+    const { toggleFavorite, isFavorite } = useFavorites();
 
     const styles = getStyles(colors, insets);
     const { width } = useWindowDimensions();
@@ -276,6 +278,8 @@ const HomeScreen = ({ navigation }) => {
                         <TaskCard
                             task={item}
                             onPress={() => navigation.navigate('TaskDetail', { taskId: item.id })}
+                            isFavorite={isFavorite(item.id)}
+                            onToggleFavorite={toggleFavorite}
                         />
                     </View>
                 )}

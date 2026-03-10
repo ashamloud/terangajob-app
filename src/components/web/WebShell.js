@@ -169,6 +169,7 @@ const WebShell = ({ children }) => {
                                     { icon: 'wallet-plus-outline', label: 'Recharger',  color: PRIMARY,   screen: 'Deposit' },
                                     { icon: 'bank-transfer-out',   label: 'Retirer',    color: SUCCESS,   screen: 'Withdraw' },
                                     { icon: 'clipboard-list',      label: 'Mes Tâches', color: WARN,      route: 'MyTasks' },
+                                    { icon: 'heart',               label: 'Favoris',    color: '#EF4444', route: 'Favorites' },
                                     { icon: 'account-group',       label: 'Parrainage', color: '#9B59B6', screen: 'Referral' },
                                 ].map(a => (
                                     <TouchableOpacity key={a.label} style={S.quickLink} onPress={() => a.screen ? navigate('Profile', a.screen) : navigate(a.route)} activeOpacity={0.7}>

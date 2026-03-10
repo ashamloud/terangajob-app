@@ -13,7 +13,7 @@ import Avatar from './ui/Avatar';
 
 const AnimatedTouchableOpacity = Animated.createAnimatedComponent(TouchableOpacity);
 
-const TaskCard = ({ task, onPress, onLongPress, style }) => {
+const TaskCard = ({ task, onPress, onLongPress, style, isFavorite, onToggleFavorite }) => {
     const navigation = useNavigation();
     const { colors } = useTheme();
     const styles = getStyles(colors);
@@ -122,6 +122,19 @@ const TaskCard = ({ task, onPress, onLongPress, style }) => {
                                 {status.label}
                             </Text>
                         </View>
+                        {onToggleFavorite && (
+                            <TouchableOpacity
+                                onPress={() => onToggleFavorite(task.id)}
+                                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                                style={{ marginLeft: 6, padding: 2 }}
+                            >
+                                <MaterialCommunityIcons
+                                    name={isFavorite ? 'heart' : 'heart-outline'}
+                                    size={18}
+                                    color={isFavorite ? '#EF4444' : colors.textLight}
+                                />
+                            </TouchableOpacity>
+                        )}
                     </View>
                 </View>
 

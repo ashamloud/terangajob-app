@@ -16,12 +16,14 @@ import TaskCard from '../../components/TaskCard';
 import CategoryPicker from '../../components/CategoryPicker';
 import { getAvailableTasks } from '../../services/taskService';
 import regions from '../../constants/regions';
+import useFavorites from '../../hooks/useFavorites';
 
 import { useTheme } from '../../contexts/ThemeContext';
 
 const SearchScreen = ({ navigation }) => {
     const { colors } = useTheme(); // On récupère les couleurs du thème actuel
     const insets = useSafeAreaInsets();
+    const { toggleFavorite, isFavorite } = useFavorites();
     const [query, setQuery] = useState('');
     const [selectedCategory, setSelectedCategory] = useState(null);
     const [selectedRegion, setSelectedRegion] = useState('');
@@ -195,6 +197,8 @@ const SearchScreen = ({ navigation }) => {
                             <TaskCard
                                 task={item}
                                 onPress={() => navigation.navigate('TaskDetail', { taskId: item.id, task: item })}
+                                isFavorite={isFavorite(item.id)}
+                                onToggleFavorite={toggleFavorite}
                             />
                         </View>
                     )}

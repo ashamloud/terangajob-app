@@ -101,7 +101,14 @@ service cloud.firestore {
       allow create: if request.auth != null;
     }
 
-    // 8. PARAMÈTRES SYSTÈME (Version de l'app, etc.)
+    // 8. FAVORIS
+    // Chaque utilisateur peut gérer ses propres favoris
+    match /favorites/{favoriteId} {
+      allow read, delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+    }
+
+    // 9. PARAMÈTRES SYSTÈME (Version de l'app, etc.)
     // Lecture publique uniquement — jamais d'écriture depuis le client
     match /settings/{settingId} {
       allow read: if true;
