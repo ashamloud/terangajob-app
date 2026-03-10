@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
-    Alert, ActivityIndicator, Switch,
+    Alert, ActivityIndicator, Switch, Platform, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -50,6 +50,10 @@ const CreateTaskScreen = ({ navigation }) => {
 
     // On génère les styles dynamiquement
     const styles = getStyles(colors, insets);
+    const { width } = useWindowDimensions();
+    const isDesktopWeb = Platform.OS === 'web' && width > 768;
+    const Container = isDesktopWeb ? View : SafeAreaView;
+    const containerProps = isDesktopWeb ? {} : { edges: ['top'] };
 
     const update = (key, value) => {
         setForm((prev) => ({ ...prev, [key]: value }));
@@ -133,7 +137,7 @@ const CreateTaskScreen = ({ navigation }) => {
     };
 
     return (
-        <SafeAreaView style={styles.container} edges={['top']}>
+        <Container style={[styles.container, isDesktopWeb && { backgroundColor: 'transparent' }]} {...containerProps}>
             {/* Header */}
             <View style={styles.header}>
                 <TouchableOpacity onPress={() => (step > 1 ? setStep(s => s - 1) : navigation.goBack())} style={styles.backBtn}>
@@ -310,7 +314,7 @@ const CreateTaskScreen = ({ navigation }) => {
                     />
                 )}
             </View>
-        </SafeAreaView>
+        </Container>
     );
 };
 

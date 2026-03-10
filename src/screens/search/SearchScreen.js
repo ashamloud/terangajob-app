@@ -6,7 +6,8 @@
 import React, { useState, useCallback } from 'react';
 import {
     View, Text, StyleSheet, FlatList, TextInput,
-    TouchableOpacity, ActivityIndicator, ScrollView, Alert,
+    TouchableOpacity, ActivityIndicator, ScrollView, Alert, Platform,
+    useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -33,6 +34,10 @@ const SearchScreen = ({ navigation }) => {
 
     // On génère les styles dynamiquement
     const styles = getStyles(colors, insets);
+    const { width } = useWindowDimensions();
+    const isDesktopWeb = Platform.OS === 'web' && width > 768;
+    const Container = isDesktopWeb ? View : SafeAreaView;
+    const containerProps = isDesktopWeb ? {} : { edges: ['top'] };
 
     // Charger les tâches au montage
     React.useEffect(() => {
@@ -85,7 +90,7 @@ const SearchScreen = ({ navigation }) => {
     const availableVilles = currentRegionObj ? currentRegionObj.villes : [];
 
     return (
-        <SafeAreaView style={styles.container} edges={['top']}>
+        <Container style={[styles.container, isDesktopWeb && { backgroundColor: 'transparent' }]} {...containerProps}>
             <View style={styles.header}>
                 <Text style={styles.title}>Recherche</Text>
             </View>
@@ -214,7 +219,7 @@ const SearchScreen = ({ navigation }) => {
                     <Text style={styles.placeholderText}>Recherchez une tâche ou choisissez une catégorie</Text>
                 </View>
             )}
-        </SafeAreaView>
+        </Container>
     );
 };
 

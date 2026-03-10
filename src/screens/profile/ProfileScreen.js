@@ -6,7 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
-    ActivityIndicator, Alert, FlatList,
+    ActivityIndicator, Alert, FlatList, Platform, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -38,6 +38,10 @@ const ProfileScreen = ({ route, navigation }) => {
 
     // On génère les styles dynamiquement
     const styles = getStyles(colors, insets);
+    const { width } = useWindowDimensions();
+    const isDesktopWeb = Platform.OS === 'web' && width > 768;
+    const Container = isDesktopWeb ? View : SafeAreaView;
+    const containerProps = isDesktopWeb ? {} : { edges: ['top'] };
 
     // ===========================================
     // SOUS-COMPOSANTS (À l'intérieur pour accès à styles)
@@ -232,7 +236,7 @@ const ProfileScreen = ({ route, navigation }) => {
     };
 
     return (
-        <SafeAreaView style={styles.container} edges={['top']}>
+        <Container style={[styles.container, isDesktopWeb && { backgroundColor: 'transparent' }]} {...containerProps}>
             <ScrollView showsVerticalScrollIndicator={false}
                 contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 40 }}>
                 <View style={styles.profileHeader}>
@@ -466,7 +470,7 @@ const ProfileScreen = ({ route, navigation }) => {
                 {/* Espacement bas */}
                 <View style={{ height: Math.max(insets.bottom, 20) + 80 }} />
             </ScrollView>
-        </SafeAreaView>
+        </Container>
     );
 };
 

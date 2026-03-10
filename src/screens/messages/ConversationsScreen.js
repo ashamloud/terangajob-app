@@ -5,7 +5,8 @@
 
 import React, { useState, useEffect } from 'react';
 import {
-    View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Alert
+    View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Alert,
+    Platform, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -36,6 +37,10 @@ const ConversationsScreen = ({ navigation }) => {
 
     // On génère les styles dynamiquement
     const styles = getStyles(colors);
+    const { width } = useWindowDimensions();
+    const isDesktopWeb = Platform.OS === 'web' && width > 768;
+    const Container = isDesktopWeb ? View : SafeAreaView;
+    const containerProps = isDesktopWeb ? {} : { edges: ['top'] };
 
     // Charger les profils des participants
     useEffect(() => {
@@ -190,7 +195,7 @@ const ConversationsScreen = ({ navigation }) => {
     };
 
     return (
-        <SafeAreaView style={styles.container} edges={['top']}>
+        <Container style={[styles.container, isDesktopWeb && { backgroundColor: 'transparent' }]} {...containerProps}>
             <View style={styles.header}>
                 <View>
                     <Text style={styles.title}>
@@ -238,7 +243,7 @@ const ConversationsScreen = ({ navigation }) => {
                     contentContainerStyle={conversations.length === 0 ? { flexGrow: 1 } : { paddingBottom: 80 }}
                 />
             )}
-        </SafeAreaView>
+        </Container>
     );
 };
 
