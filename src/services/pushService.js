@@ -2,13 +2,14 @@ import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../../firebaseConfig';
 
 // Configurer le comportement des notifications quand l'application est ouverte
 Notifications.setNotificationHandler({
     handleNotification: async () => ({
-        shouldShowAlert: true,
+        shouldShowBanner: true,
+        shouldShowList: true,
         shouldPlaySound: true,
         shouldSetBadge: false,
     }),
@@ -50,11 +51,11 @@ export const registerForPushNotifications = async (uid) => {
             projectId: projectId,
         })).data;
 
-        // Sauvegarder dans Firestore
+        // Sauvegarder dans Firestore (setDoc + merge pour éviter l'erreur si le doc n'existe pas)
         if (uid) {
-            await updateDoc(doc(db, 'users', uid), {
+            await setDoc(doc(db, 'users', uid), {
                 pushToken: token,
-            });
+            }, { merge: true });
         }
 
         // Configuration Android

@@ -56,7 +56,7 @@ const INFO_CONTENT = {
             },
             {
                 title: '✅ 5. Confirmation et paiement',
-                content: 'Une fois la tâche terminée, le client ET le prestataire confirment la fin de la mission. Les fonds sont alors libérés vers le prestataire.\n\nUne commission de 5% est prélevée sur chaque transaction (plafonnée à 10 000 F).',
+                content: 'Une fois la tâche terminée, le client ET le prestataire confirment la fin de la mission. Les fonds sont alors libérés vers le prestataire.\n\nLes paiements de tâches sont 100% gratuits — aucune commission prélevée sur les tâches réalisées.',
             },
             {
                 title: '💸 6. Retraits',
@@ -108,7 +108,7 @@ const INFO_CONTENT = {
             },
             {
                 title: '4. Paiements',
-                content: "Les paiements sont effectués via le portefeuille TerangaJob. Une commission de 5% est prélevée sur chaque transaction complétée (plafonnée à 10 000 FCFA). Les recharges minimum sont de 500 FCFA.",
+                content: "Les paiements sont effectués via le portefeuille TerangaJob. Les tâches réalisées sont 100% gratuites (aucune commission). Des frais de retrait de 5% (plafonnés à 10 000 FCFA) s'appliquent lors du transfert vers Mobile Money. Les recharges minimum sont de 500 FCFA.",
             },
             {
                 title: '5. Responsabilité',

@@ -6,7 +6,7 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
 import { AppState } from 'react-native';
 import { onAuthStateChanged, sendEmailVerification } from 'firebase/auth';
-import { doc, onSnapshot, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../../firebaseConfig';
 import {
     registerWithEmail,
@@ -33,10 +33,11 @@ export const AuthProvider = ({ children }) => {
     // Helper: update online status
     const setOnlineStatus = async (uid, isOnline) => {
         try {
-            await updateDoc(doc(db, 'users', uid), {
+            // setDoc avec merge:true crée le document s'il n'existe pas (évite l'erreur 'No document to update')
+            await setDoc(doc(db, 'users', uid), {
                 isOnline,
                 lastSeen: serverTimestamp(),
-            });
+            }, { merge: true });
         } catch (e) {
             console.log('Erreur mise à jour statut en ligne:', e);
         }

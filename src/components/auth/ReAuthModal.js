@@ -27,7 +27,7 @@ const ReAuthModal = ({ visible, onClose, onSuccess, actionDescription }) => {
     // Initialiser le login Google si la personne s'était connectée par Google
     const [request, response, promptAsync] = Google.useAuthRequest({
         iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
-        androidClientId: process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID,
+        androidClientId: process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID || "614731203185-auuhfpf7mkgt02cv1265u0sjr2t1rq9l.apps.googleusercontent.com",
         webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
     });
 

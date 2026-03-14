@@ -356,11 +356,13 @@ const getStyles = (colors) => StyleSheet.create({
         alignItems: 'flex-end',
         borderTopWidth: StyleSheet.hairlineWidth,
         borderTopColor: colors.divider,
-        paddingTop: 10,
+        paddingTop: 12,
+        marginTop: 2,
     },
     footerLeft: {
         flex: 1,
         gap: 6,
+        marginRight: 12,
     },
     authorSection: {
         flexDirection: 'row',
@@ -376,12 +378,12 @@ const getStyles = (colors) => StyleSheet.create({
     metaRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 4,
+        gap: 8,
     },
     metaItem: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 2,
+        gap: 3,
     },
     metaText: {
         fontSize: 11,
@@ -398,6 +400,8 @@ const getStyles = (colors) => StyleSheet.create({
         fontSize: 10,
         color: colors.textLight,
         fontWeight: '500',
+        marginLeft: 8,
+        flexShrink: 0,
     },
 });
 

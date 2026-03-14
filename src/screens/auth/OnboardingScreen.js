@@ -8,11 +8,12 @@ import {
     View,
     Text,
     StyleSheet,
-    Dimensions,
     FlatList,
     TouchableOpacity,
     Animated,
     Image,
+    Platform,
+    useWindowDimensions,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,18 +21,21 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../../contexts/ThemeContext';
 
-const { width } = Dimensions.get('window');
+
 
 const ONBOARDING_KEY = '@terangajob_onboarding_done';
 
 const OnboardingScreen = ({ navigation }) => {
     const { colors, isDark } = useTheme();
     const insets = useSafeAreaInsets();
+    const { width: screenWidth } = useWindowDimensions();
+    const isDesktop = Platform.OS === 'web' && screenWidth > 768;
+    const slideWidth = isDesktop ? Math.min(screenWidth, 500) : screenWidth;
     const [currentIndex, setCurrentIndex] = useState(0);
     const flatListRef = useRef(null);
     const scrollX = useRef(new Animated.Value(0)).current;
 
-    const styles = getStyles(colors, insets);
+    const styles = getStyles(colors, insets, isDesktop);
 
     const SLIDES = [
         {
@@ -90,7 +94,7 @@ const OnboardingScreen = ({ navigation }) => {
     }).current;
 
     const renderSlide = ({ item }) => (
-        <View style={[styles.slide, { width }]}>
+        <View style={[styles.slide, { width: slideWidth }]}>
             <View style={[styles.iconCircle, { backgroundColor: item.color + '18' }]}>
                 {item.id === '1' ? (
                     <Image
@@ -126,72 +130,77 @@ const OnboardingScreen = ({ navigation }) => {
         <View style={styles.container}>
             <StatusBar style={isDark ? 'light' : 'dark'} />
 
-            {/* Skip */}
-            {!isLast && (
-                <TouchableOpacity style={styles.skipButton} onPress={handleSkip}>
-                    <Text style={styles.skipText}>Passer</Text>
-                </TouchableOpacity>
-            )}
-
-            {/* Slides */}
-            <FlatList
-                ref={flatListRef}
-                data={SLIDES}
-                keyExtractor={(item) => item.id}
-                renderItem={renderSlide}
-                horizontal
-                pagingEnabled
-                showsHorizontalScrollIndicator={false}
-                onScroll={Animated.event(
-                    [{ nativeEvent: { contentOffset: { x: scrollX } } }],
-                    { useNativeDriver: false }
+            <View style={styles.innerContainer}>
+                {/* Skip */}
+                {!isLast && (
+                    <TouchableOpacity style={styles.skipButton} onPress={handleSkip}>
+                        <Text style={styles.skipText}>Passer</Text>
+                    </TouchableOpacity>
                 )}
-                onViewableItemsChanged={onViewableItemsChanged}
-                viewabilityConfig={{ viewAreaCoveragePercentThreshold: 50 }}
-            />
 
-            {/* Dots + Button */}
-            <View style={styles.footer}>
-                <View style={styles.dots}>
-                    {SLIDES.map((_, index) => {
-                        const inputRange = [
-                            (index - 1) * width,
-                            index * width,
-                            (index + 1) * width,
-                        ];
-                        const dotWidth = scrollX.interpolate({
-                            inputRange,
-                            outputRange: [8, 24, 8],
-                            extrapolate: 'clamp',
-                        });
-                        const dotOpacity = scrollX.interpolate({
-                            inputRange,
-                            outputRange: [0.3, 1, 0.3],
-                            extrapolate: 'clamp',
-                        });
-                        return (
-                            <Animated.View
-                                key={index}
-                                style={[
-                                    styles.dot,
-                                    {
-                                        width: dotWidth,
-                                        opacity: dotOpacity,
-                                        backgroundColor: colors.primary,
-                                    },
-                                ]}
-                            />
-                        );
-                    })}
-                </View>
-
-                <TouchableOpacity style={styles.nextButton} onPress={handleNext}>
-                    {isLast ? (
-                        <Text style={styles.nextButtonText}>Commencer</Text>
-                    ) : (
-                        <MaterialCommunityIcons name="arrow-right" size={24} color="#FFFFFF" />
+                {/* Slides */}
+                <FlatList
+                    ref={flatListRef}
+                    data={SLIDES}
+                    keyExtractor={(item) => item.id}
+                    renderItem={renderSlide}
+                    horizontal
+                    pagingEnabled
+                    showsHorizontalScrollIndicator={false}
+                    snapToInterval={slideWidth}
+                    decelerationRate="fast"
+                    style={{ maxWidth: slideWidth, flexGrow: 0 }}
+                    onScroll={Animated.event(
+                        [{ nativeEvent: { contentOffset: { x: scrollX } } }],
+                        { useNativeDriver: false }
                     )}
-                </TouchableOpacity>
+                    onViewableItemsChanged={onViewableItemsChanged}
+                    viewabilityConfig={{ viewAreaCoveragePercentThreshold: 50 }}
+                />
+
+                {/* Dots + Button */}
+                <View style={styles.footer}>
+                    <View style={styles.dots}>
+                        {SLIDES.map((_, index) => {
+                            const inputRange = [
+                                (index - 1) * slideWidth,
+                                index * slideWidth,
+                                (index + 1) * slideWidth,
+                            ];
+                            const dotWidth = scrollX.interpolate({
+                                inputRange,
+                                outputRange: [8, 24, 8],
+                                extrapolate: 'clamp',
+                            });
+                            const dotOpacity = scrollX.interpolate({
+                                inputRange,
+                                outputRange: [0.3, 1, 0.3],
+                                extrapolate: 'clamp',
+                            });
+                            return (
+                                <Animated.View
+                                    key={index}
+                                    style={[
+                                        styles.dot,
+                                        {
+                                            width: dotWidth,
+                                            opacity: dotOpacity,
+                                            backgroundColor: colors.primary,
+                                        },
+                                    ]}
+                                />
+                            );
+                        })}
+                    </View>
+
+                    <TouchableOpacity style={styles.nextButton} onPress={handleNext}>
+                        {isLast ? (
+                            <Text style={styles.nextButtonText}>Commencer</Text>
+                        ) : (
+                            <MaterialCommunityIcons name="arrow-right" size={24} color="#FFFFFF" />
+                        )}
+                    </TouchableOpacity>
+                </View>
             </View>
         </View>
     );
@@ -207,14 +216,36 @@ export const hasSeenOnboarding = async () => {
     }
 };
 
-const getStyles = (colors, insets = { top: 0, bottom: 0 }) => StyleSheet.create({
+const getStyles = (colors, insets = { top: 0, bottom: 0 }, isDesktop = false) => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: colors.white,
+        alignItems: isDesktop ? 'center' : 'stretch',
+        justifyContent: isDesktop ? 'center' : 'flex-start',
+    },
+    innerContainer: {
+        flex: isDesktop ? undefined : 1,
+        width: '100%',
+        maxWidth: isDesktop ? 500 : undefined,
+        alignItems: 'center',
+        justifyContent: isDesktop ? 'center' : undefined,
+        ...(isDesktop ? {
+            backgroundColor: colors.surface,
+            borderRadius: 28,
+            paddingVertical: 40,
+            paddingBottom: 30,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 8 },
+            shadowOpacity: 0.08,
+            shadowRadius: 24,
+            elevation: 6,
+            borderWidth: 1,
+            borderColor: colors.divider,
+        } : {}),
     },
     skipButton: {
         position: 'absolute',
-        top: Math.max(insets.top, 20) + 14,
+        top: isDesktop ? 16 : Math.max(insets.top, 20) + 14,
         right: 20,
         zIndex: 10,
         paddingHorizontal: 16,
@@ -226,10 +257,11 @@ const getStyles = (colors, insets = { top: 0, bottom: 0 }) => StyleSheet.create(
         color: colors.textSecondary,
     },
     slide: {
-        flex: 1,
+        flex: isDesktop ? undefined : 1,
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: 40,
+        paddingVertical: isDesktop ? 30 : 0,
     },
     iconCircle: {
         width: 140,
@@ -254,8 +286,10 @@ const getStyles = (colors, insets = { top: 0, bottom: 0 }) => StyleSheet.create(
     },
     footer: {
         paddingHorizontal: 20,
-        paddingBottom: Math.max(insets.bottom, 20) + 20,
+        paddingBottom: isDesktop ? 10 : Math.max(insets.bottom, 20) + 20,
+        paddingTop: isDesktop ? 20 : 0,
         alignItems: 'center',
+        width: '100%',
     },
     dots: {
         flexDirection: 'row',
@@ -268,7 +302,7 @@ const getStyles = (colors, insets = { top: 0, bottom: 0 }) => StyleSheet.create(
     },
     nextButton: {
         backgroundColor: colors.primary,
-        width: '100%',
+        width: isDesktop ? 300 : '100%',
         height: 56,
         borderRadius: 16,
         alignItems: 'center',

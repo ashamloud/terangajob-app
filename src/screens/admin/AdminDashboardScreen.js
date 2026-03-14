@@ -29,6 +29,8 @@ const AdminDashboardScreen = ({ navigation }) => {
     const [stats, setStats] = useState(null);
     const [recentUsers, setRecentUsers] = useState([]);
     const [recentTasks, setRecentTasks] = useState([]);
+    const [pendingWithdrawals, setPendingWithdrawals] = useState([]);
+    const [heldEscrows, setHeldEscrows] = useState([]);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState('overview');
 
@@ -61,12 +63,24 @@ const AdminDashboardScreen = ({ navigation }) => {
                 query(collection(db, 'tasks'), where('status', '==', 'completed'))
             );
 
+            // Retraits en attente
+            const pendingWdSnap = await getCountFromServer(
+                query(collection(db, 'withdrawals'), where('status', '==', 'pending'))
+            );
+
+            // Escrow en attente
+            const heldEscrowSnap = await getCountFromServer(
+                query(collection(db, 'escrows'), where('status', '==', 'held'))
+            );
+
             setStats({
                 totalUsers: usersSnap.data().count,
                 totalTasks: tasksSnap.data().count,
                 totalTransactions: transactionsSnap.data().count,
                 openTasks: openTasksSnap.data().count,
                 completedTasks: completedTasksSnap.data().count,
+                pendingWithdrawals: pendingWdSnap.data().count,
+                heldEscrows: heldEscrowSnap.data().count,
             });
 
             // Derniers utilisateurs
@@ -78,6 +92,20 @@ const AdminDashboardScreen = ({ navigation }) => {
             const tasksQ = query(collection(db, 'tasks'), orderBy('createdAt', 'desc'), limit(10));
             const tasksRes = await getDocs(tasksQ);
             setRecentTasks(tasksRes.docs.map(d => ({ id: d.id, ...d.data() })));
+
+            // Retraits en attente (détails)
+            try {
+                const wdQ = query(collection(db, 'withdrawals'), where('status', '==', 'pending'), orderBy('createdAt', 'desc'), limit(20));
+                const wdRes = await getDocs(wdQ);
+                setPendingWithdrawals(wdRes.docs.map(d => ({ id: d.id, ...d.data() })));
+            } catch (e) { console.warn('Withdrawals load:', e.message); }
+
+            // Escrows en attente (détails)
+            try {
+                const escQ = query(collection(db, 'escrows'), where('status', '==', 'held'), orderBy('createdAt', 'desc'), limit(20));
+                const escRes = await getDocs(escQ);
+                setHeldEscrows(escRes.docs.map(d => ({ id: d.id, ...d.data() })));
+            } catch (e) { console.warn('Escrows load:', e.message); }
 
         } catch (error) {
             console.error('[Admin] Dashboard load error:', error);
@@ -124,6 +152,7 @@ const AdminDashboardScreen = ({ navigation }) => {
 
     const tabs = [
         { id: 'overview', label: 'Vue d\'ensemble', icon: 'view-dashboard' },
+        { id: 'finance', label: 'Finance', icon: 'wallet-outline' },
         { id: 'users', label: 'Utilisateurs', icon: 'account-group' },
         { id: 'tasks', label: 'Tâches', icon: 'clipboard-list' },
     ];
@@ -180,6 +209,8 @@ const AdminDashboardScreen = ({ navigation }) => {
                                 <StatCard icon="clock-outline" label="Tâches ouvertes" value={stats.openTasks} color="#10B981" />
                                 <StatCard icon="check-circle" label="Complétées" value={stats.completedTasks} color="#F59E0B" />
                                 <StatCard icon="swap-horizontal" label="Transactions" value={stats.totalTransactions} color="#EF4444" />
+                                <StatCard icon="bank-transfer-out" label="Retraits en attente" value={stats.pendingWithdrawals || 0} color="#DC2626" />
+                                <StatCard icon="lock-clock" label="Paiements bloqués" value={stats.heldEscrows || 0} color="#F97316" />
                                 <StatCard
                                     icon="percent"
                                     label="Taux de complétion"
@@ -203,6 +234,61 @@ const AdminDashboardScreen = ({ navigation }) => {
                                     <Text style={styles.userDate}>{formatDate(u.createdAt)}</Text>
                                 </TouchableOpacity>
                             ))}
+                        </>
+                    )}
+
+                    {/* FINANCE TAB */}
+                    {activeTab === 'finance' && (
+                        <>
+                            {/* Retraits en attente */}
+                            <Text style={styles.sectionTitle}>💸 Retraits en attente ({pendingWithdrawals.length})</Text>
+                            {pendingWithdrawals.length === 0 ? (
+                                <View style={styles.emptyState}>
+                                    <MaterialCommunityIcons name="check-circle-outline" size={40} color="#10B981" />
+                                    <Text style={[styles.emptyText, { color: '#10B981' }]}>Aucun retrait en attente</Text>
+                                </View>
+                            ) : (
+                                pendingWithdrawals.map(w => (
+                                    <View key={w.id} style={styles.financeRow}>
+                                        <View style={[styles.financeIcon, { backgroundColor: '#EF444415' }]}>
+                                            <MaterialCommunityIcons name="bank-transfer-out" size={20} color="#EF4444" />
+                                        </View>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={styles.financeAmount}>{(w.amount || 0).toLocaleString()} FCFA</Text>
+                                            <Text style={styles.financeMeta}>
+                                                {w.method || 'Mobile'} • {w.phoneNumber || w.phone || '—'}
+                                            </Text>
+                                        </View>
+                                        <View style={[styles.chip, { backgroundColor: '#F59E0B15' }]}>
+                                            <Text style={[styles.chipText, { color: '#F59E0B' }]}>En attente</Text>
+                                        </View>
+                                    </View>
+                                ))
+                            )}
+
+                            {/* Paiements bloqués (Escrow) */}
+                            <Text style={[styles.sectionTitle, { marginTop: 16 }]}>🔒 Paiements bloqués en escrow ({heldEscrows.length})</Text>
+                            {heldEscrows.length === 0 ? (
+                                <View style={styles.emptyState}>
+                                    <MaterialCommunityIcons name="check-circle-outline" size={40} color="#10B981" />
+                                    <Text style={[styles.emptyText, { color: '#10B981' }]}>Aucun paiement bloqué</Text>
+                                </View>
+                            ) : (
+                                heldEscrows.map(e => (
+                                    <View key={e.id} style={styles.financeRow}>
+                                        <View style={[styles.financeIcon, { backgroundColor: '#F9731615' }]}>
+                                            <MaterialCommunityIcons name="lock-clock" size={20} color="#F97316" />
+                                        </View>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={styles.financeAmount}>{(e.amount || 0).toLocaleString()} FCFA</Text>
+                                            <Text style={styles.financeMeta}>
+                                                Tâche: {e.taskTitle || e.taskId?.slice(0, 8) || '—'}
+                                            </Text>
+                                        </View>
+                                        <Text style={styles.userDate}>{formatDate(e.createdAt)}</Text>
+                                    </View>
+                                ))
+                            )}
                         </>
                     )}
 
@@ -338,6 +424,29 @@ const getStyles = (colors, isDesktop) => StyleSheet.create({
     taskMeta: { fontSize: 12, color: colors.textSecondary },
     chip: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 },
     chipText: { fontSize: 11, fontWeight: '600' },
+    financeRow: {
+        flexDirection: 'row', alignItems: 'center', gap: 12,
+        backgroundColor: colors.white, borderRadius: 12, padding: 14, marginBottom: 8,
+        borderWidth: 1, borderColor: colors.divider,
+    },
+    financeIcon: {
+        width: 42, height: 42, borderRadius: 12,
+        alignItems: 'center', justifyContent: 'center',
+    },
+    financeAmount: {
+        fontSize: 15, fontWeight: '700', color: colors.textPrimary,
+    },
+    financeMeta: {
+        fontSize: 12, color: colors.textSecondary, marginTop: 2,
+    },
+    emptyState: {
+        alignItems: 'center', justifyContent: 'center', gap: 8,
+        backgroundColor: colors.white, borderRadius: 12, padding: 24, marginBottom: 8,
+        borderWidth: 1, borderColor: colors.divider,
+    },
+    emptyText: {
+        fontSize: 13, fontWeight: '600',
+    },
     accessDenied: {
         flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 40,
     },

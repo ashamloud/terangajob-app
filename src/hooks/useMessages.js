@@ -75,6 +75,14 @@ export const useChat = (conversationId) => {
             (updatedMessages) => {
                 setMessages(updatedMessages);
                 setLoading(false);
+
+                // Marquer les nouveaux messages reçus comme lus en temps réel
+                if (user?.uid) {
+                    const hasUnreadFromOther = updatedMessages.some(m => !m.read && m.senderId !== user.uid);
+                    if (hasUnreadFromOther) {
+                        markMessagesAsRead(conversationId, user.uid);
+                    }
+                }
             },
             (err) => {
                 setError(err.message);
@@ -82,7 +90,7 @@ export const useChat = (conversationId) => {
             }
         );
 
-        // Marquer comme lu à l'ouverture
+        // Marquer comme lu à l'ouverture initiale (force synchronisation unreadCount)
         if (user?.uid) {
             markMessagesAsRead(conversationId, user.uid);
         }

@@ -15,6 +15,7 @@ import {
     Alert,
     Image,
     ActivityIndicator,
+    useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -99,6 +100,8 @@ const LoginScreen = ({ navigation }) => {
     };
 
     const styles = getStyles(colors, insets);
+    const { width } = useWindowDimensions();
+    const isDesktop = Platform.OS === 'web' && width > 768;
 
     const toggleMode = (mode) => {
         setLoginMode(mode);
@@ -161,10 +164,15 @@ const LoginScreen = ({ navigation }) => {
         >
             <StatusBar style="dark" />
             <ScrollView
-                contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 20) }]}
+                contentContainerStyle={[
+                    styles.scrollContent,
+                    { paddingBottom: Math.max(insets.bottom, 20) },
+                    isDesktop && styles.scrollContentDesktop,
+                ]}
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
             >
+                <View style={isDesktop ? styles.desktopCard : undefined}>
                 {/* Header */}
                 <View style={styles.header}>
                     <View style={styles.logoContainer}>
@@ -257,6 +265,7 @@ const LoginScreen = ({ navigation }) => {
                         </TouchableOpacity>
                     </View>
                 </View>
+                </View>
             </ScrollView>
         </KeyboardAvoidingView>
     );
@@ -270,11 +279,30 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     scrollContent: {
         flexGrow: 1,
     },
+    scrollContentDesktop: {
+        justifyContent: 'center',
+        alignItems: 'center',
+        minHeight: '100%',
+    },
+    desktopCard: {
+        width: '100%',
+        maxWidth: 460,
+        backgroundColor: colors.surface,
+        borderRadius: 28,
+        paddingBottom: 40,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.08,
+        shadowRadius: 24,
+        elevation: 6,
+        borderWidth: 1,
+        borderColor: colors.divider,
+    },
     // Header
     header: {
         alignItems: 'center',
-        paddingTop: 80,
-        paddingBottom: 36,
+        paddingTop: 40,
+        paddingBottom: 24,
     },
     logoContainer: {
         width: 88,

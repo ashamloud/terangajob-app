@@ -1,11 +1,88 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, Image, ScrollView, TouchableOpacity, Linking, Platform } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import * as Audio from 'expo-audio';
 import { useTheme } from '../../contexts/ThemeContext';
+
+const TaskAudioPlayer = ({ uri, colors }) => {
+    const player = Audio.useAudioPlayer(uri);
+    const [localIsPlaying, setLocalIsPlaying] = useState(false);
+
+    useEffect(() => {
+        setLocalIsPlaying(player?.playing || false);
+    }, [player?.playing]);
+
+    useEffect(() => {
+        if (player?.duration > 0 && player?.currentTime >= player?.duration - 0.1) {
+            if (localIsPlaying) setLocalIsPlaying(false);
+        }
+    }, [player?.currentTime, player?.duration]);
+
+    const handleToggleAudio = () => {
+        if (!player) return;
+        if (localIsPlaying) {
+            setLocalIsPlaying(false);
+            player.pause();
+        } else {
+            setLocalIsPlaying(true);
+            player.play();
+        }
+    };
+
+    const formatDuration = (secs) => {
+        if (!secs || isNaN(secs)) return '0:00';
+        const m = Math.floor(secs / 60);
+        const s = Math.floor(secs % 60);
+        return `${m}:${s.toString().padStart(2, '0')}`;
+    };
+
+    return (
+        <View
+            style={{
+                flexDirection: 'row', alignItems: 'center', gap: 12,
+                backgroundColor: colors.card, padding: 14, borderRadius: 12,
+                borderWidth: 1, borderColor: colors.divider, marginBottom: 8,
+            }}
+        >
+            <TouchableOpacity
+                onPress={handleToggleAudio}
+                style={{
+                    width: 44, height: 44, borderRadius: 22,
+                    backgroundColor: localIsPlaying ? colors.primary + '15' : colors.primary,
+                    alignItems: 'center', justifyContent: 'center',
+                }}
+            >
+                <MaterialCommunityIcons 
+                    name={localIsPlaying ? "pause" : "play"} 
+                    size={24} 
+                    color={localIsPlaying ? colors.primary : '#FFFFFF'} 
+                />
+            </TouchableOpacity>
+            
+            <View style={{ flex: 1, gap: 4 }}>
+                <View style={{ height: 4, backgroundColor: colors.divider, borderRadius: 2, overflow: 'hidden' }}>
+                    <View style={{ 
+                        height: '100%', 
+                        backgroundColor: colors.primary, 
+                        width: player?.duration > 0 ? `${(player.currentTime / player.duration) * 100}%` : '0%' 
+                    }} />
+                </View>
+                
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <Text style={{ fontSize: 12, color: colors.textSecondary, fontWeight: '500' }}>
+                        {formatDuration(player?.currentTime)}
+                    </Text>
+                    <Text style={{ fontSize: 12, color: colors.textLight, fontWeight: '500' }}>
+                        {formatDuration(player?.duration)}
+                    </Text>
+                </View>
+            </View>
+        </View>
+    );
+};
 
 const TaskInfo = ({ task }) => {
     const { colors } = useTheme();
-
     const formatBudget = (amount, type) => {
         if (!amount) return 'À négocier';
         const formatted = new Intl.NumberFormat('fr-SN').format(amount);
@@ -33,6 +110,35 @@ const TaskInfo = ({ task }) => {
             <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Description</Text>
             <Text style={[styles.description, { color: colors.textPrimary }]}>{task.description || 'Aucune description.'}</Text>
 
+            {/* Photos */}
+            {task.photos && task.photos.length > 0 && (
+                <>
+                    <Text style={[styles.sectionLabel, { color: colors.textSecondary, marginTop: 16 }]}>📸 Photos</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
+                        {task.photos.map((uri, idx) => (
+                            <TouchableOpacity
+                                key={idx}
+                                onPress={() => Linking.openURL(uri)}
+                                style={{ marginRight: 10 }}
+                            >
+                                <Image
+                                    source={{ uri }}
+                                    style={{ width: 120, height: 120, borderRadius: 12, backgroundColor: colors.divider }}
+                                    resizeMode="cover"
+                                />
+                            </TouchableOpacity>
+                        ))}
+                    </ScrollView>
+                </>
+            )}
+
+            {task.voiceNoteURL && (
+                <>
+                    <Text style={[styles.sectionLabel, { color: colors.textSecondary, marginTop: 16 }]}>🎙️ Note vocale</Text>
+                    <TaskAudioPlayer uri={task.voiceNoteURL} colors={colors} />
+                </>
+            )}
+
             <Text style={[styles.sectionLabel, { color: colors.textSecondary, marginTop: 16 }]}>Détails</Text>
             <View style={[styles.detailsCard, { backgroundColor: colors.card }]}>
                 <DetailRow icon="map-marker" label="Localisation" value={`${task.ville || ''} ${task.region || ''}`.trim() || 'Non spécifié'} />
@@ -44,10 +150,10 @@ const TaskInfo = ({ task }) => {
                 )}
             </View>
 
-            <View style={[styles.commissionBanner, { backgroundColor: colors.info + '10', borderColor: colors.info + '25' }]}>
-                <MaterialCommunityIcons name="information-outline" size={18} color={colors.info} />
-                <Text style={[styles.commissionText, { color: colors.textSecondary }]}>
-                    Une commission de 5% est prélevée sur le paiement des tâches réalisées (plafonnée à 10 000 FCFA).
+            <View style={[styles.infoBanner, { backgroundColor: colors.success + '10', borderColor: colors.success + '25' }]}>
+                <MaterialCommunityIcons name="check-circle-outline" size={18} color={colors.success} />
+                <Text style={[styles.infoText, { color: colors.textSecondary }]}>
+                    Les paiements de tâches sont 100% gratuits. Seuls les retraits vers Mobile Money sont soumis à des frais (5%, plafonnés à 10 000 FCFA).
                 </Text>
             </View>
         </View>
@@ -88,7 +194,7 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: '600',
     },
-    commissionBanner: {
+    infoBanner: {
         flexDirection: 'row',
         gap: 10,
         padding: 14,
@@ -97,7 +203,7 @@ const styles = StyleSheet.create({
         alignItems: 'flex-start',
         borderWidth: 1,
     },
-    commissionText: {
+    infoText: {
         flex: 1,
         fontSize: 12,
         lineHeight: 18,

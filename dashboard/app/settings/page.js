@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Sidebar from "../../components/Sidebar";
-import { Settings, Save, Loader2, Info, RefreshCw, Shield, Percent, Wallet, Users, AlertTriangle, Trash2, Download } from "lucide-react";
+import { Settings, Save, Loader2, Info, RefreshCw, Shield, Percent, Wallet, Users, AlertTriangle, Trash2, Download, Globe } from "lucide-react";
 import { db } from "../../lib/firebase";
 import { doc, getDoc, setDoc, serverTimestamp, collection, getDocs, query, where } from "firebase/firestore";
 import { runDatabaseCleanup } from "../../lib/system";
@@ -27,6 +27,7 @@ export default function SettingsPage() {
         supportWhatsApp: "78 305 55 20",
         supportEmail: "TerangaJob@yahoo.com",
         appDownloadUrl: "https://github.com/ashamloud/tj-apk/raw/main/TerangaJob.apk",
+        webAppUrl: "https://terangajob-app.netlify.app/",
     });
 
     useEffect(() => {
@@ -277,15 +278,22 @@ export default function SettingsPage() {
                     {/* Application Mobile */}
                     <div className="lg:col-span-2">
                         <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                            <Download size={18} className="text-pink-500" /> Application Mobile
+                            <Download size={18} className="text-pink-500" /> Application &amp; Site Vitrine
                         </h3>
                         <div className="space-y-4">
                             <ConfigField
-                                label="Lien de téléchargement (APK)"
+                                label="Lien de téléchargement (APK Android)"
                                 field="appDownloadUrl"
                                 type="text"
                                 icon={Download}
                                 description="Ce lien sera automatiquement mis à jour sur tous les boutons 'Télécharger l'APK' du site vitrine."
+                            />
+                            <ConfigField
+                                label="Lien de l'application Web"
+                                field="webAppUrl"
+                                type="text"
+                                icon={Globe}
+                                description="Ce lien sera utilisé sur tous les boutons 'Utiliser sur le Web' du site vitrine. Idéal pour pointer vers la version web de l'appli (iPhone, PC)."
                             />
                         </div>
                     </div>

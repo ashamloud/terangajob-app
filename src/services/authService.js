@@ -26,6 +26,7 @@ import {
     serverTimestamp,
     increment,
     deleteDoc,
+    writeBatch,
 } from 'firebase/firestore';
 import { auth, db } from '../../firebaseConfig';
 import { generateReferralCode } from '../utils/helpers';
@@ -271,10 +272,15 @@ export const logout = async () => {
     try {
         const user = auth.currentUser;
         if (user) {
-            await updateDoc(doc(db, 'users', user.uid), {
-                isOnline: false,
-                lastSeen: serverTimestamp(),
-            });
+            try {
+                // Remove listeners and updates first
+                await updateDoc(doc(db, 'users', user.uid), {
+                    isOnline: false,
+                    lastSeen: serverTimestamp(),
+                });
+            } catch (e) {
+                console.warn('[authService] Error setting offline status', e);
+            }
         }
         await signOut(auth);
         return { success: true };
@@ -589,10 +595,36 @@ export const deleteAccount = async () => {
         const user = auth.currentUser;
         if (!user) return { success: false, error: 'Utilisateur non connecté' };
 
-        // 1. Supprimer les données Firestore
-        await deleteDoc(doc(db, 'users', user.uid));
+        const uid = user.uid;
 
-        // 2. Supprimer l'entrée d'authentification
+        // 1. Nettoyer les données Firestore AVANT de supprimer l'auth
+        // (une fois l'auth supprimée, les requêtes Firestore échouent car l'utilisateur n'est plus authentifié)
+        try {
+            // Supprimer les notifications
+            const notifsSnap = await getDocs(query(collection(db, 'notifications'), where('uid', '==', uid)));
+            const batch1 = writeBatch(db);
+            notifsSnap.docs.forEach(d => batch1.delete(d.ref));
+            if (!notifsSnap.empty) await batch1.commit();
+
+            // Supprimer les favoris
+            const favsSnap = await getDocs(query(collection(db, 'favorites'), where('uid', '==', uid)));
+            const batch2 = writeBatch(db);
+            favsSnap.docs.forEach(d => batch2.delete(d.ref));
+            if (!favsSnap.empty) await batch2.commit();
+
+            // Supprimer les candidatures
+            const appsSnap = await getDocs(query(collection(db, 'applications'), where('applicantId', '==', uid)));
+            const batch3 = writeBatch(db);
+            appsSnap.docs.forEach(d => batch3.delete(d.ref));
+            if (!appsSnap.empty) await batch3.commit();
+
+            // Supprimer le profil utilisateur
+            await deleteDoc(doc(db, 'users', uid));
+        } catch (firestoreError) {
+            console.warn('[authService] Firestore cleanup error (non-critical):', firestoreError.message);
+        }
+
+        // 2. Supprimer l'Auth en dernier (peut échouer si requires-recent-login)
         await user.delete();
 
         return { success: true };

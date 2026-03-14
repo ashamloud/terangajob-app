@@ -404,6 +404,11 @@ const ProfileScreen = ({ route, navigation }) => {
                             onPress={() => navigation.navigate('MyTasks', { initialTab: 'mine' })}
                         />
                         <ProfileMenuItem
+                            icon="heart-outline"
+                            label="Mes Favoris"
+                            onPress={() => navigation.navigate('Favorites')}
+                        />
+                        <ProfileMenuItem
                             icon="wallet-outline"
                             label="Mon portefeuille"
                             onPress={() => navigation.navigate('Wallet')}

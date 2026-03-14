@@ -32,8 +32,14 @@ service cloud.firestore {
     match /tasks/{taskId} {
       allow read: if true;
       allow create: if request.auth != null && request.resource.data.clientId == request.auth.uid;
-      // Update : propriétaire OU tout utilisateur connecté (pour que l'admin dashboard puisse modifier)
-      allow update: if request.auth != null;
+      
+      // Update: 
+      // 1. Authentifié (pour admin dashboard et modifications propriétaires)
+      // 2. Ou invité, SI ET SEULEMENT SI la seule chose modifiée est "viewsCount"
+      allow update: if request.auth != null || (
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewsCount'])
+      );
+      
       // Delete : propriétaire ou authentifié (admin dashboard)
       allow delete: if request.auth != null;
     }
@@ -53,9 +59,11 @@ service cloud.firestore {
     // Service mobile utilise : conversations/{id}/messages/{id}
     // ─────────────────────────────────────────
     match /conversations/{conversationId} {
-      // Lecture/modif/suppression : participant
-      allow read, update, delete: if request.auth != null 
+      // Lecture/modif : participant uniquement
+      allow read, update: if request.auth != null 
                                   && request.auth.uid in resource.data.participants;
+      // Suppression : tout utilisateur connecté (admin dashboard cleanup)
+      allow delete: if request.auth != null;
       // Création : le créateur doit être dans la liste des participants
       allow create: if request.auth != null 
                    && request.auth.uid in request.resource.data.participants;

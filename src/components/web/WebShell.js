@@ -18,7 +18,7 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
-import { navigationRef } from '../../../App';
+import { navigationRef } from '../../navigation/RootNavigation';
 import Avatar from '../ui/Avatar';
 
 const APK_URL = 'https://github.com/ashamloud/tj-apk/raw/main/TerangaJob.apk';
@@ -260,16 +260,7 @@ const WebShell = ({ children }) => {
                                         <Text style={[S.resLabel, { color: TEXT }]}>{r.label}</Text>
                                     </TouchableOpacity>
                                 ))}
-                                {(userData?.role === 'admin' || userData?.email === 'terangajob@gmail.com') && (
-                                    <TouchableOpacity
-                                        style={[S.resRow, { marginTop: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: BORDER }]}
-                                        onPress={() => navigate('AdminDashboard')}
-                                        activeOpacity={0.75}
-                                    >
-                                        <MaterialCommunityIcons name="shield-crown" size={16} color={PRIMARY} />
-                                        <Text style={[S.resLabel, { color: PRIMARY, fontWeight: '700' }]}>Admin Panel</Text>
-                                    </TouchableOpacity>
-                                )}
+
                                 <Text style={{ color: MUTED, fontSize: 10, marginTop: 10, textAlign: 'center' }}>
                                     © 2025 TerangaJob • Tous droits réservés
                                 </Text>

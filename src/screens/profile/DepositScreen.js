@@ -18,7 +18,8 @@ import { rechargeWallet } from '../../services/paymentService';
 import { uploadImage } from '../../services/storageService';
 
 const PAYMENT_METHODS = [
-    { id: 'paydunya', label: 'PayDunya', desc: 'Wave / OM / Carte bancaire', icon: 'credit-card', color: '#1BA0F6' },
+// [DÉSACTIVÉ] PayDunya — à réactiver une fois le compte marchand (KYC) validé
+    // { id: 'paydunya', label: 'PayDunya', desc: 'Wave / OM / Carte bancaire', icon: 'credit-card', color: '#1BA0F6' },
     {
         id: 'manual',
         label: 'Wave Direct',
@@ -46,10 +47,11 @@ const DepositScreen = ({ navigation }) => {
             Alert.alert('Méthode requise', 'Veuillez choisir un moyen de paiement.');
             return;
         }
-        if (method === 'paydunya') {
-            Alert.alert('Service Indisponible', 'Le paiement via PayDunya est temporairement indisponible en attendant la validation de notre compte marchand (KYC). Veuillez utiliser Wave Direct.');
-            return;
-        }
+        // [DÉSACTIVÉ] Bloc PayDunya — à réactiver une fois le compte marchand validé
+        // if (method === 'paydunya') {
+        //     Alert.alert('Service Indisponible', 'Le paiement via PayDunya est temporairement indisponible en attendant la validation de notre compte marchand (KYC). Veuillez utiliser Wave Direct.');
+        //     return;
+        // }
         setStep(2);
     };
 

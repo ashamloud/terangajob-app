@@ -1,0 +1,67 @@
+[debug] [2026-03-10T21:13:17.861Z] ----------------------------------------------------------------------
+[debug] [2026-03-10T21:13:17.883Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\Gueladio\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\firebase.js deploy --only firestore:rules
+[debug] [2026-03-10T21:13:17.891Z] CLI Version:   15.7.0
+[debug] [2026-03-10T21:13:17.891Z] Platform:      win32
+[debug] [2026-03-10T21:13:17.892Z] Node Version:  v24.12.0
+[debug] [2026-03-10T21:13:17.892Z] Time:          Tue Mar 10 2026 21:13:17 GMT+0000 (heure moyenne de Greenwich)
+[debug] [2026-03-10T21:13:17.892Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-03-10T21:13:22.261Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-03-10T21:13:22.261Z] > authorizing via signed-in user (pgueye866@gmail.com)
+[debug] [2026-03-10T21:13:22.262Z] [iam] checking project terangajob-f3024 for permissions ["datastore.indexes.create","datastore.indexes.delete","datastore.indexes.list","datastore.indexes.update","firebase.projects.get"]
+[debug] [2026-03-10T21:13:22.263Z] Checked if tokens are valid: true, expires at: 1773180780659
+[debug] [2026-03-10T21:13:22.264Z] Checked if tokens are valid: true, expires at: 1773180780659
+[debug] [2026-03-10T21:13:22.265Z] >>> [apiv2][query] POST https://cloudresourcemanager.googleapis.com/v1/projects/terangajob-f3024:testIamPermissions [none]
+[debug] [2026-03-10T21:13:22.265Z] >>> [apiv2][(partial)header] POST https://cloudresourcemanager.googleapis.com/v1/projects/terangajob-f3024:testIamPermissions  x-goog-user-project=terangajob-f3024
+[debug] [2026-03-10T21:13:22.265Z] >>> [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/terangajob-f3024:testIamPermissions {"permissions":["datastore.indexes.create","datastore.indexes.delete","datastore.indexes.list","datastore.indexes.update","firebase.projects.get"]}
+[debug] [2026-03-10T21:13:23.640Z] <<< [apiv2][status] POST https://cloudresourcemanager.googleapis.com/v1/projects/terangajob-f3024:testIamPermissions 200
+[debug] [2026-03-10T21:13:23.649Z] <<< [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/terangajob-f3024:testIamPermissions {"permissions":["datastore.indexes.create","datastore.indexes.delete","datastore.indexes.list","datastore.indexes.update","firebase.projects.get"]}
+[info] 
+[info] === Deploying to 'terangajob-f3024'...
+[info] 
+[info] i  deploying firestore 
+[info] i  firestore: ensuring required API firestore.googleapis.com is enabled... 
+[info] i  firestore: ensuring required API firestore.googleapis.com is enabled... 
+[debug] [2026-03-10T21:13:23.716Z] Checked if tokens are valid: true, expires at: 1773180780659
+[debug] [2026-03-10T21:13:23.718Z] Checked if tokens are valid: true, expires at: 1773180780659
+[debug] [2026-03-10T21:13:23.720Z] >>> [apiv2][query] GET https://firestore.googleapis.com/v1/projects/terangajob-f3024/databases/(default) [none]
+[debug] [2026-03-10T21:13:24.515Z] <<< [apiv2][status] GET https://firestore.googleapis.com/v1/projects/terangajob-f3024/databases/(default) 200
+[debug] [2026-03-10T21:13:24.517Z] <<< [apiv2][body] GET https://firestore.googleapis.com/v1/projects/terangajob-f3024/databases/(default) {"name":"projects/terangajob-f3024/databases/(default)","uid":"4a00e8d0-028d-4a02-b3a1-14e794bcf5a5","createTime":"2026-02-22T18:55:37.570973Z","updateTime":"2026-02-22T18:55:37.570973Z","locationId":"eur3","type":"FIRESTORE_NATIVE","concurrencyMode":"PESSIMISTIC","versionRetentionPeriod":"3600s","earliestVersionTime":"2026-03-10T20:13:24.917042Z","appEngineIntegrationMode":"DISABLED","keyPrefix":"e","pointInTimeRecoveryEnablement":"POINT_IN_TIME_RECOVERY_DISABLED","deleteProtectionState":"DELETE_PROTECTION_DISABLED","databaseEdition":"STANDARD","freeTier":true,"realtimeUpdatesMode":"REALTIME_UPDATES_MODE_ENABLED","etag":"IJyCseuflpMDMK6vsdHl7ZID"}
+[info] i  cloud.firestore: checking firestore.rules for compilation errors... 
+[debug] [2026-03-10T21:13:24.548Z] Checked if tokens are valid: true, expires at: 1773180780659
+[debug] [2026-03-10T21:13:24.554Z] Checked if tokens are valid: true, expires at: 1773180780659
+[debug] [2026-03-10T21:13:24.559Z] >>> [apiv2][query] POST https://firebaserules.googleapis.com/v1/projects/terangajob-f3024:test [none]
+[debug] [2026-03-10T21:13:24.560Z] >>> [apiv2][body] POST https://firebaserules.googleapis.com/v1/projects/terangajob-f3024:test [omitted]
+[debug] [2026-03-10T21:13:25.666Z] <<< [apiv2][status] POST https://firebaserules.googleapis.com/v1/projects/terangajob-f3024:test 200
+[debug] [2026-03-10T21:13:25.668Z] <<< [apiv2][body] POST https://firebaserules.googleapis.com/v1/projects/terangajob-f3024:test {}
+[info] +  cloud.firestore: rules file firestore.rules compiled successfully 
+[debug] [2026-03-10T21:13:25.682Z] Checked if tokens are valid: true, expires at: 1773180780659
+[debug] [2026-03-10T21:13:25.683Z] Checked if tokens are valid: true, expires at: 1773180780659
+[debug] [2026-03-10T21:13:25.689Z] >>> [apiv2][query] GET https://firebaserules.googleapis.com/v1/projects/terangajob-f3024/releases pageSize=10&pageToken=
+[debug] [2026-03-10T21:13:26.450Z] <<< [apiv2][status] GET https://firebaserules.googleapis.com/v1/projects/terangajob-f3024/releases 200
+[debug] [2026-03-10T21:13:26.452Z] <<< [apiv2][body] GET https://firebaserules.googleapis.com/v1/projects/terangajob-f3024/releases {"releases":[{"name":"projects/terangajob-f3024/releases/cloud.firestore","rulesetName":"projects/terangajob-f3024/rulesets/b2441c81-4386-4cbe-918f-a950affa1112","createTime":"2026-02-22T18:55:43.109016Z","updateTime":"2026-03-10T21:13:08.325890Z"}]}
+[debug] [2026-03-10T21:13:26.456Z] Checked if tokens are valid: true, expires at: 1773180780659
+[debug] [2026-03-10T21:13:26.457Z] Checked if tokens are valid: true, expires at: 1773180780659
+[debug] [2026-03-10T21:13:26.460Z] >>> [apiv2][query] GET https://firebaserules.googleapis.com/v1/projects/terangajob-f3024/rulesets/b2441c81-4386-4cbe-918f-a950affa1112 [none]
+[debug] [2026-03-10T21:13:26.843Z] <<< [apiv2][status] GET https://firebaserules.googleapis.com/v1/projects/terangajob-f3024/rulesets/b2441c81-4386-4cbe-918f-a950affa1112 200
+[debug] [2026-03-10T21:13:26.845Z] <<< [apiv2][body] GET https://firebaserules.googleapis.com/v1/projects/terangajob-f3024/rulesets/b2441c81-4386-4cbe-918f-a950affa1112 [omitted]
+[info] i  firestore: latest version of firestore.rules already up to date, skipping upload... 
+[debug] [2026-03-10T21:13:26.863Z] [rules] releasing cloud.firestore/(default) with ruleset projects/terangajob-f3024/rulesets/b2441c81-4386-4cbe-918f-a950affa1112
+[debug] [2026-03-10T21:13:26.868Z] Checked if tokens are valid: true, expires at: 1773180780659
+[debug] [2026-03-10T21:13:26.869Z] Checked if tokens are valid: true, expires at: 1773180780659
+[debug] [2026-03-10T21:13:26.872Z] >>> [apiv2][query] PATCH https://firebaserules.googleapis.com/v1/projects/terangajob-f3024/releases/cloud.firestore/(default) [none]
+[debug] [2026-03-10T21:13:26.873Z] >>> [apiv2][body] PATCH https://firebaserules.googleapis.com/v1/projects/terangajob-f3024/releases/cloud.firestore/(default) {"release":{"name":"projects/terangajob-f3024/releases/cloud.firestore/(default)","rulesetName":"projects/terangajob-f3024/rulesets/b2441c81-4386-4cbe-918f-a950affa1112"}}
+[debug] [2026-03-10T21:13:27.462Z] <<< [apiv2][status] PATCH https://firebaserules.googleapis.com/v1/projects/terangajob-f3024/releases/cloud.firestore/(default) 200
+[debug] [2026-03-10T21:13:27.463Z] <<< [apiv2][body] PATCH https://firebaserules.googleapis.com/v1/projects/terangajob-f3024/releases/cloud.firestore/(default) {"name":"projects/terangajob-f3024/releases/cloud.firestore","rulesetName":"projects/terangajob-f3024/rulesets/b2441c81-4386-4cbe-918f-a950affa1112","createTime":"2026-02-22T18:55:43.109016Z","updateTime":"2026-03-10T21:13:27.870228Z"}
+[debug] [2026-03-10T21:13:27.464Z] [rules] updated release projects/terangajob-f3024/releases/cloud.firestore
+[info] +  firestore: released rules firestore.rules to cloud.firestore 
+[info] 
+[info] +  Deploy complete! 
+[info] 
+[info] Project Console: https://console.firebase.google.com/project/terangajob-f3024/overview
+[debug] [2026-03-10T21:13:32.997Z] Error: Timed out.
+    at Timeout._onTimeout (C:\Users\Gueladio\AppData\Roaming\npm\node_modules\firebase-tools\lib\utils.js:308:49)
+    at listOnTimeout (node:internal/timers:605:17)
+    at process.processTimers (node:internal/timers:541:7)
+[error] 
+[error] Error: An unexpected error has occurred.

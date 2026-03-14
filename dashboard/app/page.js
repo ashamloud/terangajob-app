@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import Sidebar from "../components/Sidebar";
-import { Users, ClipboardList, ShieldCheck, TrendingUp, AlertTriangle, Wallet, DollarSign, Clock } from "lucide-react";
+import { Users, ClipboardList, ShieldCheck, TrendingUp, AlertTriangle, Wallet, DollarSign, Clock, CreditCard } from "lucide-react";
 import { getDashboardStats, getRecentActivities } from "../lib/stats";
 import { useRouter } from "next/navigation";
 
@@ -18,12 +18,15 @@ export default function Dashboard() {
     totalVolume: 0,
     totalWithdrawalsAmount: 0,
     pendingPaymentsAmount: 0,
+    pendingPayments: 0,
     growth: "0%"
   });
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!userData) return; // Attendre que l'auth soit prête
+
     const fetchStats = async () => {
       try {
         const [stats, recentActions] = await Promise.all([
@@ -40,7 +43,7 @@ export default function Dashboard() {
     };
 
     fetchStats();
-  }, []);
+  }, [userData]);
 
   const stats = [
     { label: "Utilisateurs", value: data.totalUsers, icon: Users, color: "#0CB7F2" },
@@ -105,12 +108,14 @@ export default function Dashboard() {
                     <div className={`w-9 h-9 rounded-full flex items-center justify-center ${activity.type === 'task' ? 'bg-green-50' :
                       activity.type === 'report' ? 'bg-orange-50' :
                         activity.type === 'withdrawal' ? 'bg-red-50' :
-                          'bg-gray-50'
+                          activity.type === 'payment' ? 'bg-blue-50' :
+                            'bg-gray-50'
                       }`}>
                       {activity.type === 'task' ? <ClipboardList className="w-4 h-4 text-green-500" strokeWidth={1.8} /> :
                         activity.type === 'report' ? <AlertTriangle className="w-4 h-4 text-orange-500" strokeWidth={1.8} /> :
                           activity.type === 'withdrawal' ? <TrendingUp className="w-4 h-4 text-red-500" strokeWidth={1.8} /> :
-                            <Users className="w-4 h-4 text-gray-400" strokeWidth={1.8} />}
+                            activity.type === 'payment' ? <CreditCard className="w-4 h-4 text-[#0CB7F2]" strokeWidth={1.8} /> :
+                              <Users className="w-4 h-4 text-gray-400" strokeWidth={1.8} />}
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-gray-800 truncate">
@@ -123,7 +128,7 @@ export default function Dashboard() {
                       <p className="text-xs text-gray-400">{formatDistanceToNow(activity.time)}</p>
                     </div>
                     <button
-                      onClick={() => router.push(activity.type === 'withdrawal' ? "/withdrawals" : "/users")}
+                      onClick={() => router.push(activity.type === 'withdrawal' ? "/withdrawals" : activity.type === 'payment' ? "/payments" : "/users")}
                       className="text-xs text-[#0CB7F2] font-semibold hover:underline"
                     >
                       Voir
@@ -169,9 +174,31 @@ export default function Dashboard() {
               </p>
               <button
                 onClick={() => router.push("/withdrawals")}
-                className="w-full bg-[#0CB7F2] text-white py-2.5 rounded-xl font-semibold hover:bg-[#0AA8E0] transition-all text-sm"
+                className="w-full bg-red-500 text-white py-2.5 rounded-xl font-semibold hover:bg-red-600 transition-all text-sm"
               >
                 Gérer les retraits
+              </button>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-gray-100 p-5">
+              <div className="flex items-center justify-between mb-3">
+                <h4 className="text-base font-bold text-gray-900">Paiements</h4>
+                {data.pendingPayments > 0 && (
+                  <span className="bg-[#E8F8FE] text-[#0CB7F2] text-[10px] font-bold px-2 py-0.5 rounded-full">
+                    EN ATTENTE
+                  </span>
+                )}
+              </div>
+              <p className="text-sm text-gray-400 mb-4">
+                {data.pendingPayments > 0
+                  ? `${data.pendingPayments} demande(s) de rechargement en attente.`
+                  : "Aucune demande de paiement en attente."}
+              </p>
+              <button
+                onClick={() => router.push("/payments")}
+                className="w-full bg-[#0CB7F2] text-white py-2.5 rounded-xl font-semibold hover:bg-[#09A3D8] transition-all text-sm"
+              >
+                Gérer les paiements
               </button>
             </div>
           </div>

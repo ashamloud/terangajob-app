@@ -101,10 +101,8 @@ serve(async (req) => {
                     const data = (await transaction.get(escrowRef)).data()
                     if (data.status !== 'held') throw new Error('Fonds déjà libérés ou remboursés')
 
-                    // Calcul commission (5% plafonné à 10 000)
-                    let commission = data.amount * 0.05
-                    if (commission > 10000) commission = 10000
-                    const netAmount = data.amount - commission
+                    // Aucune commission sur les tâches — le prestataire reçoit 100% du montant
+                    const netAmount = data.amount
 
                     transaction.update(db.collection('users').doc(data.providerId), {
                         walletBalance: admin.firestore.FieldValue.increment(netAmount)
@@ -118,7 +116,7 @@ serve(async (req) => {
                         amount: netAmount,
                         type: 'payment_received',
                         status: 'completed',
-                        description: `Paiement reçu pour une tâche (commission ${Math.round(commission)} FCFA)`,
+                        description: `Paiement reçu pour une tâche (sans commission)`,
                         escrowId: escrowId,
                         taskId: data.taskId || null,
                         createdAt: admin.firestore.FieldValue.serverTimestamp()

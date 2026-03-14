@@ -25,7 +25,6 @@ import {
 import { db, auth, supabaseConfig } from '../../firebaseConfig';
 import { createEscrow, releaseEscrow, refundEscrow, createMultiEscrow, releaseMultiEscrows } from './paymentService';
 import { notifyUser } from './notificationService';
-import { getAppConfig } from './appConfigService';
 
 const SECURE_FUNCTIONS_URL = `${supabaseConfig.url}/functions/v1`;
 
@@ -148,6 +147,7 @@ export const createTask = async (uid, taskData) => {
             isMultiUser: taskData.isMultiUser || false,
             maxProviders: taskData.isMultiUser ? (taskData.maxProviders || 2) : 1,
             photos: taskData.photos || [],
+            voiceNoteURL: taskData.voiceNoteURL || null,
 
             // Dénormalisation des infos client
             clientName: `${userData.prenom || ''} ${userData.nom || ''}`.trim() || 'Utilisateur',
@@ -391,12 +391,8 @@ export const updateTaskStatus = async (taskId, status, isAdmin = false) => {
 
         const updateData = { status, updatedAt: serverTimestamp() };
 
-        // Charger la config dynamique pour les taux de commission
-        const appConfig = await getAppConfig();
-        const commissionRate = (appConfig.commissionRate || 5) / 100;
-        const commissionCap = appConfig.withdrawalFeeCap || 10000;
-
         // --- LIBÉRATION / REMBOURSEMENT PAIEMENT ---
+        // Aucune commission sur les tâches : le prestataire reçoit 100% du montant
         if (status === 'completed') {
             if (taskData.isMultiUser && taskData.escrowIds && taskData.escrowIds.length > 0) {
                 // Multi-user: libérer tous les escrows
@@ -404,14 +400,11 @@ export const updateTaskStatus = async (taskId, status, isAdmin = false) => {
                 if (!releaseResult.success) {
                     console.error('Erreur libération multi-escrow:', releaseResult.error);
                 }
-                // Notifier tous les prestataires
+                // Notifier tous les prestataires (montant complet, sans commission)
                 for (const providerId of (taskData.assignedProviders || [])) {
-                    const share = taskData.budget / (taskData.assignedProviders?.length || 1);
-                    let commission = share * commissionRate;
-                    if (commission > commissionCap) commission = commissionCap;
-                    const net = share - commission;
+                    const share = Math.round(taskData.budget / (taskData.assignedProviders?.length || 1));
                     notifyUser(providerId, 'payment', 'Paiement reçu ! 💰',
-                        `Vous avez reçu ${Math.round(net).toLocaleString()} FCFA pour la tâche "${taskData.title}".`,
+                        `Vous avez reçu ${share.toLocaleString()} FCFA pour la tâche "${taskData.title}".`,
                         { taskId }
                     ).catch(() => { });
                 }
@@ -421,13 +414,10 @@ export const updateTaskStatus = async (taskId, status, isAdmin = false) => {
                 if (!releaseResult.success) {
                     console.error('Erreur libération escrow:', releaseResult.error);
                 }
-                // Notifier le prestataire
+                // Notifier le prestataire (montant complet, sans commission)
                 if (taskData.assignedTo) {
-                    let commission = taskData.budget * commissionRate;
-                    if (commission > commissionCap) commission = commissionCap;
-                    const net = taskData.budget - commission;
                     notifyUser(taskData.assignedTo, 'payment', 'Paiement reçu ! 💰',
-                        `Vous avez reçu ${Math.round(net).toLocaleString()} FCFA pour la tâche "${taskData.title}".`,
+                        `Vous avez reçu ${Math.round(taskData.budget).toLocaleString()} FCFA pour la tâche "${taskData.title}".`,
                         { taskId }
                     ).catch(() => { });
                 }

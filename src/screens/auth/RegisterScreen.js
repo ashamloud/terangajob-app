@@ -15,6 +15,7 @@ import {
     Alert,
     Image,
     ActivityIndicator,
+    useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -107,6 +108,8 @@ const RegisterScreen = ({ navigation }) => {
 
     // On génère les styles dynamiquement
     const styles = getStyles(colors, insets);
+    const { width } = useWindowDimensions();
+    const isDesktop = Platform.OS === 'web' && width > 768;
 
     // Villes de la région sélectionnée
     const getVilles = () => {
@@ -195,10 +198,15 @@ const RegisterScreen = ({ navigation }) => {
         >
             <StatusBar style="light" />
             <ScrollView
-                contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 20) }]}
+                contentContainerStyle={[
+                    styles.scrollContent,
+                    { paddingBottom: Math.max(insets.bottom, 20) },
+                    isDesktop && styles.scrollContentDesktop,
+                ]}
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
             >
+                <View style={isDesktop ? styles.desktopCard : undefined}>
                 {/* En-tête */}
                 <View style={styles.header}>
                     <TouchableOpacity
@@ -502,6 +510,7 @@ const RegisterScreen = ({ navigation }) => {
                         </TouchableOpacity>
                     </View>
                 </View>
+                </View>
             </ScrollView>
         </KeyboardAvoidingView>
     );
@@ -515,9 +524,26 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     scrollContent: {
         flexGrow: 1,
     },
+    scrollContentDesktop: {
+        justifyContent: 'center',
+        alignItems: 'center',
+        minHeight: '100%',
+        paddingVertical: 40,
+    },
+    desktopCard: {
+        width: '100%',
+        maxWidth: 520,
+        backgroundColor: colors.primary,
+        borderRadius: 28,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.1,
+        shadowRadius: 24,
+        elevation: 6,
+    },
     // En-tête
     header: {
-        paddingTop: 50,
+        paddingTop: 30,
         paddingBottom: 16,
         paddingHorizontal: 20,
     },

@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
-    Alert, ActivityIndicator, Switch, Platform, useWindowDimensions,
+    Alert, ActivityIndicator, Switch, Platform, useWindowDimensions, Image,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -17,7 +17,10 @@ import CategoryPicker from '../../components/CategoryPicker';
 import { useAuth } from '../../contexts/AuthContext';
 import { createTask } from '../../services/taskService';
 import { getWalletBalance } from '../../services/paymentService';
+import { uploadImageToCloudinary } from '../../services/storageService';
+import { startRecording, stopRecording, cancelRecording, uploadAudioToCloudinary } from '../../services/audioService';
 import regions from '../../constants/regions';
+import * as ImagePicker from 'expo-image-picker';
 
 const BUDGET_TYPES = [
     { id: 'fixed', label: 'Fixe' },
@@ -47,6 +50,11 @@ const CreateTaskScreen = ({ navigation }) => {
         maxProviders: '2',
     });
     const [errors, setErrors] = useState({});
+    const [images, setImages] = useState([]);
+    const [voiceUri, setVoiceUri] = useState(null);
+    const [isRecording, setIsRecording] = useState(false);
+    const [recordingSeconds, setRecordingSeconds] = useState(0);
+    const recordingTimer = React.useRef(null);
 
     // On génère les styles dynamiquement
     const styles = getStyles(colors, insets);
@@ -84,6 +92,11 @@ const CreateTaskScreen = ({ navigation }) => {
 
         const budgetAmount = form.budgetType === 'negotiable' ? 0 : parseFloat(form.budget) || 0;
 
+        if (form.budgetType !== 'negotiable' && budgetAmount < 200) {
+            setErrors({ budget: 'Le budget minimum est de 200 FCFA' });
+            return;
+        }
+
         // Vérifier le solde wallet si budget > 0
         if (budgetAmount > 0) {
             const balResult = await getWalletBalance(user.uid);
@@ -101,9 +114,30 @@ const CreateTaskScreen = ({ navigation }) => {
         }
 
         setLoading(true);
+
+        // Upload images
+        let photoURLs = [];
+        for (const img of images) {
+            try {
+                const result = await uploadImageToCloudinary(img, 'tasks');
+                if (result?.url) photoURLs.push(result.url);
+            } catch (e) { console.warn('Image upload failed:', e.message); }
+        }
+
+        // Upload voice note
+        let voiceNoteURL = null;
+        if (voiceUri) {
+            try {
+                const result = await uploadAudioToCloudinary(voiceUri);
+                if (result?.downloadURL) voiceNoteURL = result.downloadURL;
+            } catch (e) { console.warn('Voice upload failed:', e.message); }
+        }
+
         const result = await createTask(user.uid, {
             ...form,
             budget: budgetAmount,
+            photos: photoURLs,
+            voiceNoteURL: voiceNoteURL,
             maxProviders: form.isMultiUser ? Math.max(2, parseInt(form.maxProviders) || 2) : 1,
             clientName: `${userData?.prenom || ''} ${userData?.nom || ''}`.trim() || 'Utilisateur',
             clientPhotoURL: userData?.photoURL || '',
@@ -125,6 +159,8 @@ const CreateTaskScreen = ({ navigation }) => {
             });
             setStep(1);
             setErrors({});
+            setImages([]);
+            setVoiceUri(null);
 
             Alert.alert(
                 'Tâche publiée ! 🎉',
@@ -222,6 +258,101 @@ const CreateTaskScreen = ({ navigation }) => {
                                 keyboardType="numeric"
                             />
                         )}
+
+                        {/* Photos */}
+                        <Text style={styles.fieldLabel}>📸 Photos (facultatif)</Text>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
+                            {images.map((uri, idx) => (
+                                <View key={idx} style={{ width: 80, height: 80, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.divider }}>
+                                    <Image source={{ uri }} style={{ width: 80, height: 80 }} />
+                                    <TouchableOpacity
+                                        style={{ position: 'absolute', top: 2, right: 2, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 10, padding: 2 }}
+                                        onPress={() => setImages(prev => prev.filter((_, i) => i !== idx))}
+                                    >
+                                        <MaterialCommunityIcons name="close" size={14} color="#fff" />
+                                    </TouchableOpacity>
+                                </View>
+                            ))}
+                            {images.length < 3 && (
+                                <TouchableOpacity
+                                    style={{
+                                        width: 80, height: 80, borderRadius: 12, borderWidth: 1.5,
+                                        borderColor: colors.border, borderStyle: 'dashed',
+                                        alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card,
+                                    }}
+                                    onPress={async () => {
+                                        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+                                        if (status !== 'granted') {
+                                            Alert.alert('Permission refusée', 'L\'accès à la galerie est nécessaire.');
+                                            return;
+                                        }
+                                        const result = await ImagePicker.launchImageLibraryAsync({
+                                            mediaTypes: ['images'],
+                                            quality: 0.7,
+                                        });
+                                        if (!result.canceled && result.assets?.[0]?.uri) {
+                                            setImages(prev => [...prev, result.assets[0].uri]);
+                                        }
+                                    }}
+                                >
+                                    <MaterialCommunityIcons name="camera-plus" size={24} color={colors.textLight} />
+                                    <Text style={{ fontSize: 10, color: colors.textLight, marginTop: 4 }}>Ajouter</Text>
+                                </TouchableOpacity>
+                            )}
+                        </View>
+
+                        {/* Voice note */}
+                        <Text style={styles.fieldLabel}>🎙️ Note vocale (facultatif)</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 }}>
+                            {!voiceUri ? (
+                                <TouchableOpacity
+                                    style={{
+                                        flexDirection: 'row', alignItems: 'center', gap: 8,
+                                        backgroundColor: isRecording ? '#EF444415' : colors.card,
+                                        paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12,
+                                        borderWidth: 1, borderColor: isRecording ? '#EF4444' : colors.border,
+                                    }}
+                                    onPress={async () => {
+                                        if (isRecording) {
+                                            clearInterval(recordingTimer.current);
+                                            const uri = await stopRecording();
+                                            setVoiceUri(uri);
+                                            setIsRecording(false);
+                                            setRecordingSeconds(0);
+                                        } else {
+                                            const ok = await startRecording();
+                                            if (ok) {
+                                                setIsRecording(true);
+                                                setRecordingSeconds(0);
+                                                recordingTimer.current = setInterval(() => setRecordingSeconds(s => s + 1), 1000);
+                                            }
+                                        }
+                                    }}
+                                >
+                                    <MaterialCommunityIcons
+                                        name={isRecording ? 'stop-circle' : 'microphone'}
+                                        size={20}
+                                        color={isRecording ? '#EF4444' : colors.primary}
+                                    />
+                                    <Text style={{ fontSize: 13, fontWeight: '600', color: isRecording ? '#EF4444' : colors.textPrimary }}>
+                                        {isRecording ? `Enregistrement... ${recordingSeconds}s` : 'Enregistrer un vocal'}
+                                    </Text>
+                                </TouchableOpacity>
+                            ) : (
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                    <View style={{
+                                        flexDirection: 'row', alignItems: 'center', gap: 8,
+                                        backgroundColor: '#10B98115', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12,
+                                    }}>
+                                        <MaterialCommunityIcons name="check-circle" size={18} color="#10B981" />
+                                        <Text style={{ fontSize: 13, fontWeight: '600', color: '#10B981' }}>Vocal enregistré</Text>
+                                    </View>
+                                    <TouchableOpacity onPress={() => setVoiceUri(null)} style={{ padding: 6 }}>
+                                        <MaterialCommunityIcons name="close-circle" size={22} color={colors.textLight} />
+                                    </TouchableOpacity>
+                                </View>
+                            )}
+                        </View>
                     </>
                 )}
 

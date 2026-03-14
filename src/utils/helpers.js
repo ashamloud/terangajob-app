@@ -19,12 +19,12 @@ export const calculateLevel = (tasksCompleted, averageRating) => {
     return 'debutant';
 };
 
-// Calculer la commission de la plateforme (10%)
+// Calcul de commission sur les paiements de tâches : GRATUIT (0%)
+// Les frais de 5% s'appliquent uniquement lors des retraits (voir WithdrawScreen)
 export const calculateCommission = (amount) => {
-    const commission = Math.round(amount * 0.10);
     return {
-        commission,
-        netAmount: amount - commission,
+        commission: 0,
+        netAmount: amount,
         totalAmount: amount,
     };
 };

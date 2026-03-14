@@ -12,8 +12,10 @@ import {
     Loader2
 } from "lucide-react";
 import { getDashboardStats, getRegionStats } from "../../lib/stats";
+import { useAuth } from "../../context/AuthContext";
 
 export default function StatsPage() {
+    const { userData } = useAuth();
     const [stats, setStats] = useState({
         usersCount: 0,
         tasksCount: 0,
@@ -24,8 +26,9 @@ export default function StatsPage() {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
+        if (!userData) return;
         fetchStats();
-    }, []);
+    }, [userData]);
 
     const fetchStats = async () => {
         setLoading(true);

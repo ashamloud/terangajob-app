@@ -169,8 +169,17 @@ export const sendMessage = async (conversationId, senderId, content, type = 'tex
             const recipientId = convData.participants.find(p => p !== senderId);
 
             // 3. Mettre à jour la conversation
+            const getLastMessageLabel = (msgType) => {
+                switch (msgType) {
+                    case 'audio': return '🎙️ Message vocal';
+                    case 'image': return '📷 Photo';
+                    case 'offer': return '💼 Offre';
+                    default: return content;
+                }
+            };
+
             const updateData = {
-                lastMessage: type === 'text' ? content : '📷 Photo',
+                lastMessage: type === 'text' ? content : getLastMessageLabel(type),
                 lastMessageAt: serverTimestamp(),
                 lastMessageBy: senderId,
             };
@@ -186,11 +195,20 @@ export const sendMessage = async (conversationId, senderId, content, type = 'tex
             if (recipientId) {
                 // On n'attend pas le getDoc du senderName pour envoyer la notif, on utilise un titre générique 
                 // ou on le fait en parallèle pour la rapidité.
+                const getNotifText = (msgType) => {
+                    switch (msgType) {
+                        case 'audio': return 'Vous a envoyé un message vocal';
+                        case 'image': return 'Vous a envoyé une photo';
+                        case 'offer': return 'Vous a envoyé une offre';
+                        default: return content;
+                    }
+                };
+
                 notifyUser(
                     recipientId,
                     'message',
                     `Nouveau message`,
-                    type === 'text' ? content : 'Vous a envoyé une photo',
+                    type === 'text' ? content : getNotifText(type),
                     { conversationId, senderId }
                 ).catch(err => console.error('[Message Notification Error]:', err));
             }

@@ -5,12 +5,13 @@
 
 import React from 'react';
 import { Platform } from 'react-native';
-import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { NavigationContainer } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider } from './src/contexts/AuthContext';
 import { ThemeProvider, useTheme } from './src/contexts/ThemeContext';
 import { NetworkProvider } from './src/contexts/NetworkContext';
 import AppNavigator from './src/navigation/AppNavigator';
+import { navigationRef } from './src/navigation/RootNavigation';
 
 // Register Service Worker for PWA (web only)
 if (Platform.OS === 'web' && 'serviceWorker' in navigator) {
@@ -21,9 +22,6 @@ if (Platform.OS === 'web' && 'serviceWorker' in navigator) {
             .catch((err) => console.log('[PWA] SW registration failed:', err));
     });
 }
-
-// Global navigation ref — accessible from anywhere (esp. WebShell)
-export const navigationRef = createNavigationContainerRef();
 
 // Wrapper interne qui force le re-render de tout l'arbre quand le thème change
 const ThemedApp = () => {
