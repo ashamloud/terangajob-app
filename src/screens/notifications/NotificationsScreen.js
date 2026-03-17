@@ -24,7 +24,7 @@ const getNotifIcons = (colors) => ({
     message: { icon: 'message-text', color: colors.info },
     task: { icon: 'clipboard-check', color: colors.primary },
     payment: { icon: 'wallet', color: colors.success },
-    system: { icon: 'shield-alert', color: colors.accent || '#FF4D4D' },
+    system: { icon: 'shield-alert', color: colors.error || '#EF4444' },
 });
 
 const NotificationsScreen = ({ navigation }) => {

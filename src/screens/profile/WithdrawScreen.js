@@ -111,8 +111,8 @@ const WithdrawScreen = ({ navigation }) => {
                             setLoading(false);
                             if (result.success) {
                                 Alert.alert(
-                                    'Demande envoyée ! 💸',
-                                    `Votre retrait de ${amountNum.toLocaleString()} FCFA vers ${method.toUpperCase()} est en cours de traitement.`,
+                                    'Retrait effectué ! 💸',
+                                    `${(result.netAmount || net).toLocaleString()} FCFA envoyés vers ${method === 'wave' ? 'Wave' : 'Orange Money'} (${phone}).`,
                                     [{ text: 'OK', onPress: () => navigation.goBack() }]
                                 );
                             } else {
@@ -209,7 +209,7 @@ const WithdrawScreen = ({ navigation }) => {
                             <View style={styles.infoBox}>
                                 <MaterialCommunityIcons name="information-outline" size={18} color={colors.info} />
                                 <Text style={styles.infoText}>
-                                    Retraits traités sous 24h. Frais : 5% (plafond 10 000 F).{"\n"}
+                                    Retraits instantanés via Wave. Frais : 5% (plafond 10 000 F).{"\n"}
                                     Min : 1 000 F • Max : 200 000 F.
                                 </Text>
                             </View>

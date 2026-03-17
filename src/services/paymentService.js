@@ -86,11 +86,54 @@ export const subscribeToTransactions = (uid, onUpdate, onError, limitCount = 20)
 };
 
 // ===========================================
+// CRÉER UNE SESSION WAVE CHECKOUT
+// ===========================================
+export const createWaveCheckout = async (uid, amount) => {
+    try {
+        const idToken = await auth.currentUser?.getIdToken();
+        if (!idToken) throw new Error('Authentification requise');
+
+        const response = await fetch(`${SECURE_FUNCTIONS_URL}/wave-checkout`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'apikey': supabaseConfig.anonKey,
+                'Authorization': `Bearer ${idToken}`
+            },
+            body: JSON.stringify({
+                amount,
+                description: `Recharge portefeuille via Wave`
+            })
+        });
+
+        const rawText = await response.text();
+        let result = {};
+        try { result = JSON.parse(rawText); } catch (e) { }
+
+        if (!response.ok) throw new Error(result.error || result.message || 'Erreur création session Wave');
+
+        return {
+            success: true,
+            transactionId: result.transactionId,
+            waveLaunchUrl: result.waveLaunchUrl,
+            waveSessionId: result.waveSessionId,
+        };
+    } catch (error) {
+        console.error('Erreur createWaveCheckout:', error);
+        return { success: false, error: error.message };
+    }
+};
+
+// ===========================================
 // RECHARGER LE WALLET
 // ===========================================
-export const rechargeWallet = async (uid, amount, method, receiptUrl) => {
+export const rechargeWallet = async (uid, amount, method) => {
     try {
-        if (method === 'paydunya' || method === 'orange_money' || method === 'wave') {
+        if (method === 'wave') {
+            return await createWaveCheckout(uid, amount);
+        }
+
+        if (method === 'paydunya' || method === 'orange_money') {
             const idToken = await auth.currentUser?.getIdToken();
             if (!idToken) throw new Error('Authentification requise');
 
@@ -120,22 +163,6 @@ export const rechargeWallet = async (uid, amount, method, receiptUrl) => {
                 transactionId: result.transactionId,
                 paymentUrl: result.paymentUrl
             };
-        }
-
-        if (method === 'manual') {
-            // Créer une transaction en attente de validation admin
-            await addDoc(collection(db, TRANSACTIONS_COLLECTION), {
-                uid,
-                amount,
-                type: 'recharge',
-                method: 'manual',
-                status: 'pending',
-                description: 'Recharge manuelle (attente validation)',
-                receiptUrl: receiptUrl,
-                createdAt: serverTimestamp(),
-            });
-
-            return { success: true, pending: true };
         }
 
         // Si la méthode n'est pas reconnue
@@ -296,57 +323,45 @@ export const releaseMultiEscrows = async (escrowIds) => {
 };
 
 // ===========================================
-// HISTORIQUE DES TRANSACTIONS
-// ===========================================
-// ===========================================
-// DEMANDER UN RETRAIT
+// DEMANDER UN RETRAIT (via Wave Payout API)
 // ===========================================
 export const requestWithdrawal = async (uid, amount, method, phoneNumber) => {
     try {
-        const userRef = doc(db, 'users', uid);
-        const userDoc = await getDoc(userRef);
+        const idToken = await auth.currentUser?.getIdToken();
+        if (!idToken) throw new Error('Authentification requise');
 
-        if (!userDoc.exists()) throw new Error('Utilisateur non trouvé');
-
-        const currentBalance = userDoc.data().walletBalance || 0;
-        if (currentBalance < amount) throw new Error('Solde insuffisant pour ce retrait');
-
-        return await runTransaction(db, async (transaction) => {
-            // Débiter le solde immédiatement pour éviter le double retrait
-            transaction.update(userRef, {
-                walletBalance: increment(-amount),
-            });
-
-            // Enregistrer la demande de retrait
-            const withdrawalRef = doc(collection(db, WITHDRAWALS_COLLECTION));
-            transaction.set(withdrawalRef, {
-                uid,
+        const response = await fetch(`${SECURE_FUNCTIONS_URL}/wave-payout`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'apikey': supabaseConfig.anonKey,
+                'Authorization': `Bearer ${idToken}`
+            },
+            body: JSON.stringify({
                 amount,
-                method,
                 phoneNumber,
-                status: 'pending',
-                createdAt: serverTimestamp(),
-            });
-
-            // Ajouter à l'historique des transactions
-            const txRef = doc(collection(db, TRANSACTIONS_COLLECTION));
-            transaction.set(txRef, {
-                uid,
-                amount: -amount,
-                type: 'withdrawal',
-                status: 'pending',
-                description: `Demande de retrait vers ${method.toUpperCase()} (${phoneNumber})`,
-                createdAt: serverTimestamp(),
-            });
-
-            // Envoyer une notification de succès au user
-            notifyUser(uid, 'payment', 'Retrait en cours 💸',
-                `Votre demande de retrait de ${amount.toLocaleString()} FCFA vers ${method.toUpperCase()} (${phoneNumber}) a été soumise avec succès. Traitement sous 24h.`,
-                { type: 'withdrawal' }
-            ).catch(() => { });
-
-            return { success: true };
+                method: method || 'wave',
+            })
         });
+
+        const rawText = await response.text();
+        let result = {};
+        try { result = JSON.parse(rawText); } catch (e) { }
+
+        if (!response.ok) {
+            // Si le retrait a échoué mais le solde a été restauré
+            if (result.refunded) {
+                throw new Error(result.error || 'Le transfert Wave a échoué. Votre solde a été restauré.');
+            }
+            throw new Error(result.error || 'Erreur lors du retrait');
+        }
+
+        return {
+            success: true,
+            withdrawalId: result.withdrawalId,
+            netAmount: result.netAmount,
+            fee: result.fee,
+        };
     } catch (error) {
         console.error('Erreur requestWithdrawal:', error);
         return { success: false, error: error.message };

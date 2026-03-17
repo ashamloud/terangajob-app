@@ -355,7 +355,7 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
         position: 'absolute',
         top: 6,
         right: 6,
-        backgroundColor: '#FF4D4D',
+        backgroundColor: colors.error,
         width: 16,
         height: 16,
         borderRadius: 8,

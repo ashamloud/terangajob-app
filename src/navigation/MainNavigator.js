@@ -240,7 +240,7 @@ const MainTabs = () => {
                 options={{
                     tabBarLabel: i18n.t('profile.title'),
                     tabBarBadge: unreadNotifs > 0 ? unreadNotifs : null,
-                    tabBarBadgeStyle: { backgroundColor: colors.accent || '#FF4D4D', color: '#FFF', fontSize: 10 }
+                    tabBarBadgeStyle: { backgroundColor: colors.error || '#EF4444', color: '#FFF', fontSize: 10 }
                 }}
                 listeners={({ navigation }) => ({
                     tabPress: (e) => {

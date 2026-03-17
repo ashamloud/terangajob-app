@@ -64,7 +64,7 @@ const WebShell = ({ children }) => {
     const TEXT      = isDark ? '#F1F5F9' : '#1C2331';
     const MUTED     = isDark ? '#64748B' : '#6B7280';
     const PRIMARY   = colors.primary;
-    const SECONDARY = isDark ? '#818CF8' : '#2E86C1';
+    const SECONDARY = isDark ? '#818CF8' : '#0CB7F2';
     const SUCCESS   = colors.success;
     const WARN      = colors.warning;
 
@@ -231,7 +231,7 @@ const WebShell = ({ children }) => {
                             <View style={[S.card, { backgroundColor: SURFACE, borderColor: BORDER, padding: 16, marginBottom: 10 }]}>
                                 <Text style={[S.wTitle, { color: TEXT }]}>Catégories populaires</Text>
                                 {[
-                                    { icon: 'hammer-wrench',         label: 'Plomberie & Réparations', color: '#E74C3C' },
+                                    { icon: 'hammer-wrench',         label: 'Plomberie & Réparations', color: '#EF4444' },
                                     { icon: 'laptop',                 label: 'Développement Web',        color: SECONDARY },
                                     { icon: 'broom',                  label: 'Ménage & Entretien',       color: SUCCESS },
                                     { icon: 'truck-delivery-outline', label: 'Livraison & Transport',     color: WARN },
