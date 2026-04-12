@@ -30,7 +30,7 @@ const ThemedApp = () => {
     return (
         <AuthProvider>
             <NetworkProvider>
-                <NavigationContainer ref={navigationRef} key={isDark ? 'dark' : 'light'}>
+                <NavigationContainer ref={navigationRef}>
                     <StatusBar style={isDark ? 'light' : 'dark'} />
                     <AppNavigator />
                 </NavigationContainer>

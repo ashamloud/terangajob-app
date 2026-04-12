@@ -10,6 +10,7 @@ import { db } from '../../firebaseConfig';
 // Valeurs par défaut (fallback si Firestore est injoignable)
 const DEFAULT_CONFIG = {
     withdrawalFeeRate: 5,      // % — frais prélevés uniquement sur les retraits
+    taskFeeRate: 1,            // % — frais prélevés sur les paiements de tâches/escrow
     withdrawalFeeCap: 10000,   // FCFA — plafond des frais de retrait
     minWithdrawal: 1000,       // FCFA
     maxWithdrawal: 200000,     // FCFA

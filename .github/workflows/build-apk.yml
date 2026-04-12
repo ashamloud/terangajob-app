@@ -1,0 +1,65 @@
+name: Build and Publish APK
+
+on:
+  push:
+    tags:
+      - 'v*' # S'exécute uniquement si on pousse un tag du type v1.0.1
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # Nécessaire pour créer la release GitHub
+    
+    steps:
+      - name: 📥 Checkout du code
+        uses: actions/checkout@v4
+
+      - name: ⚙️ Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: 'npm'
+
+      - name: ☕ Setup Java (Android SDK)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 📱 Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: 📦 Setup Expo CLI
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          packager: npm
+          token: ${{ secrets.EXPO_TOKEN }} # Essentiel pour récupérer la signature Android
+
+      - name: ⬇️ Installation des dépendances
+        run: npm ci
+
+      - name: 🔨 Compilation de l'APK (EAS Local)
+        # Utilise GitHub (gratuit) pour compiler au lieu des serveurs EAS payants
+        run: eas build -p android --profile preview --local --non-interactive --output app.apk
+
+      - name: 🏷️ Extraction de la version
+        id: get_version
+        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_ENV
+
+      - name: 🚀 Création de la Release GitHub
+        id: create_release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: app.apk
+          name: TerangaJob v${{ env.VERSION }}
+          generate_release_notes: true
+
+      - name: 🔥 Mise à jour Firebase (OTA)
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          NEW_VERSION: ${{ env.VERSION }}
+          # On formate l'URL directe du fichier APK de la release (standard Github)
+          APK_URL: https://github.com/${{ github.repository }}/releases/download/v${{ env.VERSION }}/app.apk
+        run: node scripts/publish-update.js

@@ -112,7 +112,7 @@ const SettingsScreen = ({ navigation }) => {
                 </View>
 
                 <View style={styles.menuSection}>
-                    <Text style={styles.menuSectionTitle}>AVANCÉ</Text>
+                    <Text style={[styles.menuSectionTitle, { color: colors.error }]}>ZONE DANGER</Text>
                     <SettingItem
                         icon="delete-forever"
                         label="Supprimer mon compte"

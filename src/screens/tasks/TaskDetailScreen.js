@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
-    Alert, ActivityIndicator, Platform, Share, Linking,
+    Alert, ActivityIndicator, Platform, Share, Linking, TextInput
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -41,6 +41,11 @@ const TaskDetailScreen = ({ route, navigation }) => {
     const [applyModalVisible, setApplyModalVisible] = useState(false);
     const [applyMessage, setApplyMessage] = useState('');
     const [reviewModalVisible, setReviewModalVisible] = useState(false);
+    
+    // Annulation
+    const [cancelModalVisible, setCancelModalVisible] = useState(false);
+    const [cancelReason, setCancelReason] = useState('');
+    const [cancelling, setCancelling] = useState(false);
 
     // Candidatures
     const [applications, setApplications] = useState([]);
@@ -222,6 +227,18 @@ const TaskDetailScreen = ({ route, navigation }) => {
         }
 
         const statusLabels = { cancelled: 'annulée', completed: 'terminée' };
+        
+        // Si c'est une annulation d'une tâche DÉJÀ assignée par son propriétaire
+        if (newStatus === 'cancelled' && isAssigned) {
+            const isAdmin = userData?.role === 'admin' || userData?.isAdmin;
+            if (!isAdmin) {
+                // Forcer la justification
+                setCancelReason('');
+                setCancelModalVisible(true);
+                return;
+            }
+        }
+
         Alert.alert(
             'Confirmer',
             `Marquer cette tâche comme "${statusLabels[newStatus]}" ?`,
@@ -246,6 +263,28 @@ const TaskDetailScreen = ({ route, navigation }) => {
                 },
             ]
         );
+    };
+
+    const submitCancelReason = async () => {
+        if (!cancelReason || cancelReason.trim().length < 10) {
+            Alert.alert('Erreur', 'Veuillez fournir une explication détaillée (minimum 10 caractères) pour protéger les droits du prestataire.');
+            return;
+        }
+
+        setCancelling(true);
+        const isAdmin = userData?.role === 'admin' || userData?.isAdmin;
+        // The updateTaskStatus must be updated to accept cancelReason in taskService
+        const result = await updateTaskStatus(task.id, 'cancelled', isAdmin, cancelReason.trim());
+        setCancelling(false);
+        setCancelModalVisible(false);
+
+        if (result.success) {
+            Alert.alert('Tâche annulée', 'L\'annulation et votre justification ont été enregistrées.');
+            const freshResult = await getTaskById(task.id);
+            if (freshResult.success) setTask(freshResult.task);
+        } else {
+            Alert.alert('Erreur', result.error);
+        }
     };
 
     const handleMarkAsDone = async () => {
@@ -460,6 +499,34 @@ const TaskDetailScreen = ({ route, navigation }) => {
                 isLoading={accepting}
                 insets={insets}
             />
+
+            {/* MODAL D'ANNULATION AVEC JUSTIFICATION */}
+            {cancelModalVisible && (
+                <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay, justifyContent: 'center', padding: 24, zIndex: 999 }]}>
+                    <View style={{ backgroundColor: colors.card, borderRadius: 24, padding: 24 }}>
+                        <Text style={{ fontSize: 18, fontWeight: '800', color: colors.error, marginBottom: 8 }}>Justification requise</Text>
+                        <Text style={{ fontSize: 14, color: colors.textSecondary, marginBottom: 16 }}>
+                            Cette tâche étant déjà assignée, son annulation bloque l'argent sécurisé pour le prestataire. Veuillez justifier cette annulation pour notre support.
+                        </Text>
+                        <TextInput
+                            style={{ backgroundColor: colors.background, borderRadius: 12, padding: 16, minHeight: 100, textAlignVertical: 'top', color: colors.textPrimary, borderWidth: 1, borderColor: colors.divider }}
+                            placeholder="Raison de l'annulation..."
+                            placeholderTextColor={colors.textLight}
+                            value={cancelReason}
+                            onChangeText={setCancelReason}
+                            multiline
+                        />
+                        <View style={{ flexDirection: 'row', gap: 12, marginTop: 24 }}>
+                            <TouchableOpacity onPress={() => setCancelModalVisible(false)} style={{ flex: 1, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.divider, alignItems: 'center' }}>
+                                <Text style={{ color: colors.textSecondary, fontWeight: '600' }}>Fermer</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity onPress={submitCancelReason} disabled={cancelling} style={{ flex: 1, padding: 14, borderRadius: 12, backgroundColor: colors.error, alignItems: 'center', opacity: cancelling ? 0.7 : 1 }}>
+                                {cancelling ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '700' }}>Confirmer</Text>}
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            )}
         </SafeAreaView>
     );
 };

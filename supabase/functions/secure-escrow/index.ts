@@ -46,6 +46,30 @@ serve(async (req) => {
 
         const { action, taskId, clientId, providerId, amount, escrowId } = await req.json()
 
+        // --- RATE LIMITING (Anti-Spam / Anti-DDoS) ---
+        // Cooldown de 10 secondes minimum pour l'escrow pour permettre une action rapide mais bloquer le spam
+        const RATE_LIMIT_DOC = `escrow_${callerUid}`
+        const rateLimitRef = db.collection('rate_limits').doc(RATE_LIMIT_DOC)
+        
+        await db.runTransaction(async (transaction) => {
+            const rlSnap = await transaction.get(rateLimitRef)
+            const now = Date.now()
+            
+            if (rlSnap.exists) {
+                const lastCall = rlSnap.data().lastCall || 0
+                if (now - lastCall < 15000) { // 15 secondes de cooldown
+                    throw new Error('RATE_LIMIT_EXCEEDED')
+                }
+            }
+            transaction.set(rateLimitRef, { lastCall: now, uid: callerUid }, { merge: true })
+        }).catch((err) => {
+            if (err.message === 'RATE_LIMIT_EXCEEDED') {
+                throw new Error('Action trop rapide. Veuillez patienter quelques secondes.')
+            }
+            throw err
+        });
+        // ---------------------------------------------
+
         // 2. Logique selon l'action demandée
         switch (action) {
             case 'create_escrow': {
@@ -101,22 +125,26 @@ serve(async (req) => {
                     const data = (await transaction.get(escrowRef)).data()
                     if (data.status !== 'held') throw new Error('Fonds déjà libérés ou remboursés')
 
-                    // Aucune commission sur les tâches — le prestataire reçoit 100% du montant
-                    const netAmount = data.amount
+                    // Commission TerangaJob de 1% sur le montant de la tâche
+                    const feeRate = 0.01
+                    const platformFee = Math.round(data.amount * feeRate)
+                    const netAmount = data.amount - platformFee
 
                     transaction.update(db.collection('users').doc(data.providerId), {
                         walletBalance: admin.firestore.FieldValue.increment(netAmount)
                     })
                     transaction.update(escrowRef, { status: 'released', releasedAt: admin.firestore.FieldValue.serverTimestamp() })
 
-                    // Enregistrer la transaction pour le prestataire (crédit)
+                    // Enregistrer la transaction pour le prestataire (crédit, montant net)
                     const txProviderRef = db.collection('transactions').doc()
                     transaction.set(txProviderRef, {
                         uid: data.providerId,
                         amount: netAmount,
+                        grossAmount: data.amount,
+                        feeAmount: platformFee,
                         type: 'payment_received',
                         status: 'completed',
-                        description: `Paiement reçu pour une tâche (sans commission)`,
+                        description: `Paiement reçu pour une tâche (frais de plateforme déduits: ${platformFee} F)`,
                         escrowId: escrowId,
                         taskId: data.taskId || null,
                         createdAt: admin.firestore.FieldValue.serverTimestamp()
@@ -169,11 +197,12 @@ serve(async (req) => {
 
     } catch (error) {
         console.error('[Secure Escrow] Erreur:', error.message)
+        const isRateLimit = error.message.includes('Action trop rapide')
         return new Response(JSON.stringify({
             error: error.message,
             stack: error.stack
         }), {
-            status: 500,
+            status: isRateLimit ? 429 : 500,
             headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         })
     }

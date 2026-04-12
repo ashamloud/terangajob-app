@@ -6,7 +6,8 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "release": "npm version patch && git push --follow-tags"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",
@@ -21,6 +22,7 @@
     "expo-asset": "~12.0.12",
     "expo-audio": "~1.1.1",
     "expo-auth-session": "~7.0.10",
+    "expo-build-properties": "~1.0.10",
     "expo-clipboard": "~8.0.8",
     "expo-constants": "~18.0.13",
     "expo-device": "~8.0.10",
@@ -47,6 +49,7 @@
     "@babel/core": "^7.25.0",
     "@types/react": "~19.1.10",
     "babel-preset-expo": "^54.0.10",
+    "firebase-admin": "^13.8.0",
     "typescript": "~5.9.2"
   },
   "private": true

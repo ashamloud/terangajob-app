@@ -82,7 +82,12 @@ const HomeScreen = ({ navigation }) => {
 
     const onRefresh = async () => {
         setRefreshing(true);
-        setTimeout(() => setRefreshing(false), 1000);
+        // Invalider le cache pour forcer un rechargement depuis Firestore
+        const { invalidateConfigCache } = require('../../services/appConfigService');
+        invalidateConfigCache();
+        // Le subscribeToTasks va naturellement mettre à jour les données
+        // On arrête le spinner après un délai raisonnable
+        setTimeout(() => setRefreshing(false), 2000);
     };
 
     const handleLogout = async () => {
@@ -201,7 +206,7 @@ const HomeScreen = ({ navigation }) => {
                         <TouchableOpacity
                             key={cat.id}
                             style={styles.categoryItem}
-                            onPress={() => navigation.navigate('Search')}
+                            onPress={() => navigation.navigate('Search', { categoryId: cat.id })}
                         >
                             <View style={styles.categoryIcon}>
                                 <MaterialCommunityIcons name={cat.icon} size={24} color={cat.color} />
@@ -243,14 +248,7 @@ const HomeScreen = ({ navigation }) => {
     );
 
     const renderFooter = () => (
-        <View style={styles.section}>
-            <Button
-                title={i18n.t('auth.logout')}
-                onPress={handleLogout}
-                variant="outline"
-                icon="logout"
-            />
-        </View>
+        <View style={{ height: 20 }} />
     );
 
     if (loading) {
@@ -510,6 +508,9 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
         color: colors.textLight,
         marginTop: 4,
         textAlign: 'center',
+    },
+    listContent: {
+        paddingBottom: 20,
     },
 });
 

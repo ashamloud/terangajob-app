@@ -27,6 +27,7 @@ import {
     increment,
     deleteDoc,
     writeBatch,
+    runTransaction,
 } from 'firebase/firestore';
 import { auth, db } from '../../firebaseConfig';
 import { generateReferralCode } from '../utils/helpers';
@@ -472,36 +473,67 @@ export const processReferralReward = async (referralCode, referredUserId = null)
         const referrerId = snapshot.docs[0].id;
         const REFERRAL_BONUS = 250; // FCFA
 
-        // Créditer le parrain
-        await updateDoc(doc(db, 'users', referrerId), {
-            walletBalance: increment(REFERRAL_BONUS),
-        });
-
-        // Envoyer une notification au parrain
-        notifyUser(
-            referrerId,
-            'payment',
-            i18n.t('notifications.referralBonusTitle'),
-            i18n.t('notifications.referralBonusBody', { amount: REFERRAL_BONUS })
-        ).catch(() => { });
-
-        // Créditer aussi le filleul s'il est vérifié
+        // Protection anti double-paiement via transaction atomique
         if (referredUserId) {
-            const referredSnap = await getDoc(doc(db, 'users', referredUserId));
-            if (referredSnap.exists() && referredSnap.data().isVerified) {
-                await updateDoc(doc(db, 'users', referredUserId), {
-                    walletBalance: increment(REFERRAL_BONUS),
-                    referralRewardPaid: true,
-                });
+            const referredRef = doc(db, 'users', referredUserId);
+            const referrerRef = doc(db, 'users', referrerId);
 
-                notifyUser(
-                    referredUserId,
-                    'payment',
-                    'Bonus de parrainage reçu ! 🎁',
-                    `Félicitations ! Vous avez reçu ${REFERRAL_BONUS} FCFA de bonus de parrainage.`,
-                    { type: 'referral_bonus' }
-                ).catch(() => { });
+            try {
+                await runTransaction(db, async (transaction) => {
+                    const referredSnap = await transaction.get(referredRef);
+                    if (!referredSnap.exists()) throw new Error('Filleul introuvable');
+
+                    const referredData = referredSnap.data();
+
+                    // Vérification atomique : le filleul doit être vérifié ET non encore payé
+                    if (!referredData.isVerified) throw new Error('Filleul non vérifié');
+                    if (referredData.referralRewardPaid) throw new Error('ALREADY_PAID');
+
+                    // Créditer le parrain
+                    transaction.update(referrerRef, {
+                        walletBalance: increment(REFERRAL_BONUS),
+                    });
+
+                    // Créditer le filleul et marquer comme payé
+                    transaction.update(referredRef, {
+                        walletBalance: increment(REFERRAL_BONUS),
+                        referralRewardPaid: true,
+                    });
+                });
+            } catch (txError) {
+                if (txError.message === 'ALREADY_PAID') {
+                    return { success: false, error: 'Ce bonus a déjà été versé.' };
+                }
+                throw txError;
             }
+
+            // Notifications (hors transaction pour ne pas bloquer)
+            notifyUser(
+                referrerId,
+                'payment',
+                i18n.t('notifications.referralBonusTitle'),
+                i18n.t('notifications.referralBonusBody', { amount: REFERRAL_BONUS })
+            ).catch(() => { });
+
+            notifyUser(
+                referredUserId,
+                'payment',
+                'Bonus de parrainage reçu ! 🎁',
+                `Félicitations ! Vous avez reçu ${REFERRAL_BONUS} FCFA de bonus de parrainage.`,
+                { type: 'referral_bonus' }
+            ).catch(() => { });
+        } else {
+            // Pas de filleul spécifique, juste créditer le parrain
+            await updateDoc(doc(db, 'users', referrerId), {
+                walletBalance: increment(REFERRAL_BONUS),
+            });
+
+            notifyUser(
+                referrerId,
+                'payment',
+                i18n.t('notifications.referralBonusTitle'),
+                i18n.t('notifications.referralBonusBody', { amount: REFERRAL_BONUS })
+            ).catch(() => { });
         }
 
         return { success: true, referrerId, bonus: REFERRAL_BONUS };

@@ -18,9 +18,9 @@ const ThemeContext = createContext({
 
 export const ThemeProvider = ({ children }) => {
     const systemScheme = useColorScheme();
-    const [isDark, setIsDark] = useState(false);
+    const [isDark, setIsDark] = useState(systemScheme === 'dark');
 
-    // Charger le thème sauvegardé
+    // Charger le thème sauvegardé (priorité sur le système)
     useEffect(() => {
         const loadTheme = async () => {
             try {
@@ -28,6 +28,7 @@ export const ThemeProvider = ({ children }) => {
                 if (saved !== null) {
                     setIsDark(saved === 'dark');
                 }
+                // Si rien n'a été sauvegardé, on garde le choix système (déjà initialisé)
             } catch (_) { }
         };
         loadTheme();

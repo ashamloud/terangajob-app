@@ -150,10 +150,10 @@ const TaskInfo = ({ task }) => {
                 )}
             </View>
 
-            <View style={[styles.infoBanner, { backgroundColor: colors.success + '10', borderColor: colors.success + '25' }]}>
-                <MaterialCommunityIcons name="check-circle-outline" size={18} color={colors.success} />
+            <View style={[styles.infoBanner, { backgroundColor: colors.info + '10', borderColor: colors.info + '25' }]}>
+                <MaterialCommunityIcons name="information-outline" size={18} color={colors.info} />
                 <Text style={[styles.infoText, { color: colors.textSecondary }]}>
-                    Les paiements de tâches sont 100% gratuits. Seuls les retraits vers Mobile Money sont soumis à des frais (5%, plafonnés à 10 000 FCFA).
+                    Frais de plateforme : 1% est déduit des gains du prestataire lors du transfert final. Les retraits vers portefeuille mobile sont soumis à 5% de frais techniques.
                 </Text>
             </View>
         </View>

@@ -1,6 +1,7 @@
 // ===========================================
 // paymentService.js — TerangaJob
 // Gestion du portefeuille et des transactions
+// Intégration SenePay (Wave, Orange Money, Free Money)
 // ===========================================
 
 import {
@@ -25,9 +26,18 @@ import { notifyUser } from './notificationService';
 const SECURE_FUNCTIONS_URL = `${supabaseConfig.url}/functions/v1`;
 
 const WITHDRAWALS_COLLECTION = 'withdrawals';
-
 const TRANSACTIONS_COLLECTION = 'transactions';
 const ESCROW_COLLECTION = 'escrow';
+
+// ===========================================
+// OPÉRATEURS SENEPAY DISPONIBLES (Sénégal)
+// ===========================================
+export const SENEPAY_OPERATORS = [
+    { id: 'WAVE', label: 'Wave', color: '#1BA0F6', icon: 'cellphone' },
+    { id: 'ORANGE_MONEY', label: 'Orange Money', color: '#FF7900', icon: 'phone' },
+    { id: 'FREE_MONEY', label: 'Free Money', color: '#D4213D', icon: 'phone' },
+    { id: 'EXPRESSO', label: 'Expresso', color: '#009639', icon: 'phone' },
+];
 
 // ===========================================
 // RÉCUPÉRER LE SOLDE DU WALLET
@@ -86,14 +96,15 @@ export const subscribeToTransactions = (uid, onUpdate, onError, limitCount = 20)
 };
 
 // ===========================================
-// CRÉER UNE SESSION WAVE CHECKOUT
+// CRÉER UNE SESSION SENEPAY CHECKOUT (Payin)
+// Remplace : createWaveCheckout + process-payment
 // ===========================================
-export const createWaveCheckout = async (uid, amount) => {
+export const createSenepayCheckout = async (uid, amount) => {
     try {
         const idToken = await auth.currentUser?.getIdToken();
         if (!idToken) throw new Error('Authentification requise');
 
-        const response = await fetch(`${SECURE_FUNCTIONS_URL}/wave-checkout`, {
+        const response = await fetch(`${SECURE_FUNCTIONS_URL}/senepay-checkout`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -102,7 +113,7 @@ export const createWaveCheckout = async (uid, amount) => {
             },
             body: JSON.stringify({
                 amount,
-                description: `Recharge portefeuille via Wave`
+                description: `Recharge portefeuille TerangaJob`
             })
         });
 
@@ -110,63 +121,26 @@ export const createWaveCheckout = async (uid, amount) => {
         let result = {};
         try { result = JSON.parse(rawText); } catch (e) { }
 
-        if (!response.ok) throw new Error(result.error || result.message || 'Erreur création session Wave');
+        if (!response.ok) throw new Error(result.error || 'Erreur création session SenePay');
 
         return {
             success: true,
             transactionId: result.transactionId,
-            waveLaunchUrl: result.waveLaunchUrl,
-            waveSessionId: result.waveSessionId,
+            checkoutUrl: result.checkoutUrl,
+            sessionToken: result.sessionToken,
         };
     } catch (error) {
-        console.error('Erreur createWaveCheckout:', error);
+        console.error('Erreur createSenepayCheckout:', error);
         return { success: false, error: error.message };
     }
 };
 
 // ===========================================
-// RECHARGER LE WALLET
+// RECHARGER LE WALLET (via SenePay)
 // ===========================================
-export const rechargeWallet = async (uid, amount, method) => {
+export const rechargeWallet = async (uid, amount) => {
     try {
-        if (method === 'wave') {
-            return await createWaveCheckout(uid, amount);
-        }
-
-        if (method === 'paydunya' || method === 'orange_money') {
-            const idToken = await auth.currentUser?.getIdToken();
-            if (!idToken) throw new Error('Authentification requise');
-
-            const response = await fetch(`${SECURE_FUNCTIONS_URL}/process-payment`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'apikey': supabaseConfig.anonKey,
-                    'Authorization': `Bearer ${idToken}`
-                },
-                body: JSON.stringify({
-                    uid,
-                    amount,
-                    provider: method,
-                    description: `Recharge portefeuille via ${method}`
-                })
-            });
-
-            const rawText = await response.text();
-            let result = {};
-            try { result = JSON.parse(rawText); } catch (e) { }
-
-            if (!response.ok) throw new Error(result.error || result.message || 'Erreur d\'initialisation du paiement');
-
-            return {
-                success: true,
-                transactionId: result.transactionId,
-                paymentUrl: result.paymentUrl
-            };
-        }
-
-        // Si la méthode n'est pas reconnue
-        return { success: false, error: 'Méthode de paiement non supportée' };
+        return await createSenepayCheckout(uid, amount);
     } catch (error) {
         console.error('Erreur rechargeWallet:', error);
         return { success: false, error: error.message };
@@ -323,14 +297,15 @@ export const releaseMultiEscrows = async (escrowIds) => {
 };
 
 // ===========================================
-// DEMANDER UN RETRAIT (via Wave Payout API)
+// DEMANDER UN RETRAIT (via SenePay Payout API)
+// Remplace : wave-payout
 // ===========================================
-export const requestWithdrawal = async (uid, amount, method, phoneNumber) => {
+export const requestWithdrawal = async (uid, amount, operator, phoneNumber) => {
     try {
         const idToken = await auth.currentUser?.getIdToken();
         if (!idToken) throw new Error('Authentification requise');
 
-        const response = await fetch(`${SECURE_FUNCTIONS_URL}/wave-payout`, {
+        const response = await fetch(`${SECURE_FUNCTIONS_URL}/senepay-payout`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -340,7 +315,7 @@ export const requestWithdrawal = async (uid, amount, method, phoneNumber) => {
             body: JSON.stringify({
                 amount,
                 phoneNumber,
-                method: method || 'wave',
+                operator: operator || 'WAVE',
             })
         });
 
@@ -351,7 +326,7 @@ export const requestWithdrawal = async (uid, amount, method, phoneNumber) => {
         if (!response.ok) {
             // Si le retrait a échoué mais le solde a été restauré
             if (result.refunded) {
-                throw new Error(result.error || 'Le transfert Wave a échoué. Votre solde a été restauré.');
+                throw new Error(result.error || 'Le transfert a échoué. Votre solde a été restauré.');
             }
             throw new Error(result.error || 'Erreur lors du retrait');
         }
@@ -368,6 +343,9 @@ export const requestWithdrawal = async (uid, amount, method, phoneNumber) => {
     }
 };
 
+// ===========================================
+// HISTORIQUE DES TRANSACTIONS
+// ===========================================
 export const getTransactionHistory = async (uid, limitCount = 50) => {
     try {
         let snapshot;
@@ -409,3 +387,4 @@ export const getTransactionHistory = async (uid, limitCount = 50) => {
         return { success: false, error: error.message, transactions: [] };
     }
 };
+

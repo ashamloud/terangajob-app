@@ -52,7 +52,8 @@ const TaskNegotiateModal = ({
                                 </View>
                                 <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Prix convenu</Text>
                                 <Text style={[styles.modalSubtitle, { color: colors.textSecondary }]}>
-                                    Entrez le montant final négocié avec {candidateName}
+                                    Entrez le montant brut négocié avec {candidateName}.
+                                    {"\n"}Le prestataire recevra ce montant moins 1% de commission TerangaJob.
                                 </Text>
                             </View>
 

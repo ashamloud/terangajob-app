@@ -25,6 +25,7 @@ const ReferralScreen = ({ navigation }) => {
     const insets = useSafeAreaInsets();
     const [referrals, setReferrals] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [claiming, setClaiming] = useState(false);
     const [referralBonus, setReferralBonus] = useState(250);
 
     const styles = getStyles(colors, insets);
@@ -81,7 +82,39 @@ const ReferralScreen = ({ navigation }) => {
         }
     };
 
-    const totalBonus = referrals.length * referralBonus;
+    const handleClaimBonus = async () => {
+        const pendingRefs = referrals.filter(r => r.isVerified && !r.referralRewardPaid && r.referredBy === userData?.referralCode);
+        if (pendingRefs.length === 0) return;
+
+        setClaiming(true);
+        let successCount = 0;
+        
+        try {
+            // Import processReferralReward dynamiquement pour éviter les dépendances circulaires
+            const { processReferralReward } = require('../../services/authService');
+            
+            for (const ref of pendingRefs) {
+                // Cette fonction va verser l'argent au parrain et au filleul, 
+                // puis marquer referralRewardPaid = true
+                const res = await processReferralReward(userData?.referralCode, ref.uid);
+                if (res.success) successCount++;
+            }
+            
+            if (successCount > 0) {
+                Alert.alert('Félicitations ! 🎁', `Vous avez reçu ${successCount * referralBonus} FCFA de bonus parrainage !`);
+                await loadReferrals(); // Recharger les données pour mettre à jour l'affichage
+            }
+        } catch (err) {
+            Alert.alert('Erreur', 'Impossible de réclamer les bonus pour le moment.');
+        }
+        setClaiming(false);
+    };
+
+    // Correction du Total Bonus: on ne compte que ceux qui ont été validés et payés
+    const totalBonus = referrals.filter(r => r.referralRewardPaid).length * referralBonus;
+    
+    // Filleuls en attente de réclamation (Vérifiés mais non payés)
+    const pendingReferralsCount = referrals.filter(r => r.isVerified && !r.referralRewardPaid).length;
 
     return (
         <SafeAreaView style={styles.container} edges={['top']}>
@@ -126,6 +159,26 @@ const ReferralScreen = ({ navigation }) => {
                             </TouchableOpacity>
                         </View>
 
+                        {/* Bouton de réclamation manuel (S'il y a des récompenses prêtes) */}
+                        {pendingReferralsCount > 0 && (
+                            <TouchableOpacity 
+                                style={[styles.shareBtn, { backgroundColor: colors.success, marginBottom: 20 }]} 
+                                onPress={handleClaimBonus}
+                                disabled={claiming}
+                            >
+                                {claiming ? (
+                                    <ActivityIndicator color="#FFFFFF" />
+                                ) : (
+                                    <>
+                                        <MaterialCommunityIcons name="gift-open" size={20} color="#FFFFFF" />
+                                        <Text style={styles.shareBtnText}>
+                                            Réclamer {pendingReferralsCount * referralBonus} F
+                                        </Text>
+                                    </>
+                                )}
+                            </TouchableOpacity>
+                        )}
+
                         {/* Statistiques */}
                         <View style={styles.statsRow}>
                             <View style={styles.statBox}>
@@ -158,11 +211,13 @@ const ReferralScreen = ({ navigation }) => {
                                 {item.prenom || ''} {item.nom || ''}
                             </Text>
                             <Text style={styles.referralDate}>
-                                Inscrit récemment
+                                {item.isVerified ? 'Profil Vérifié' : 'Inscrit, en attente de vérification'}
                             </Text>
                         </View>
-                        <View style={styles.bonusTag}>
-                            <Text style={styles.bonusText}>+{referralBonus} F</Text>
+                        <View style={[styles.bonusTag, !item.referralRewardPaid && { backgroundColor: colors.surface }]}>
+                            <Text style={[styles.bonusText, !item.referralRewardPaid && { color: colors.textLight }]}>
+                                {item.referralRewardPaid ? `+${referralBonus} F` : `ATTENTE`}
+                            </Text>
                         </View>
                     </View>
                 )}

@@ -174,9 +174,53 @@ export const uploadTaskPhoto = async (taskId, imageUri, index, onProgress) => {
 
 // ===========================================
 // UPLOAD MESSAGE VOCAL
+// Ne pas compresser ni passer par Cloudinary (c'est de l'audio, pas une image)
 // ===========================================
 export const uploadVoiceMessage = async (conversationId, audioUri, onProgress) => {
     const timestamp = Date.now();
     const path = `messages/${conversationId}/voice_${timestamp}.m4a`;
-    return uploadImage(audioUri, path, onProgress);
+    // Upload direct vers Firebase Storage sans compression ni Cloudinary
+    try {
+        let blob;
+        try {
+            const response = await fetch(audioUri);
+            blob = await response.blob();
+        } catch (blobError) {
+            blob = await new Promise((resolve, reject) => {
+                const xhr = new XMLHttpRequest();
+                xhr.onload = () => resolve(xhr.response);
+                xhr.onerror = () => reject(new TypeError('XHR fallback failed'));
+                xhr.responseType = 'blob';
+                xhr.open('GET', audioUri, true);
+                xhr.send(null);
+            });
+        }
+
+        const storageRef = ref(storage, path);
+        return new Promise((resolve, reject) => {
+            const uploadTask = uploadBytesResumable(storageRef, blob);
+            uploadTask.on(
+                'state_changed',
+                (snapshot) => {
+                    const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                    if (onProgress) onProgress(progress);
+                },
+                (error) => {
+                    try { blob.close(); } catch (_) { }
+                    reject({ success: false, error: error.message });
+                },
+                async () => {
+                    try {
+                        const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+                        try { blob.close(); } catch (_) { }
+                        resolve({ success: true, url: downloadURL });
+                    } catch (urlError) {
+                        reject({ success: false, error: "Impossible de récupérer l'URL du fichier." });
+                    }
+                }
+            );
+        });
+    } catch (error) {
+        return { success: false, error: error.message };
+    }
 };

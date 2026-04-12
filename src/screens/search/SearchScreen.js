@@ -20,7 +20,7 @@ import useFavorites from '../../hooks/useFavorites';
 
 import { useTheme } from '../../contexts/ThemeContext';
 
-const SearchScreen = ({ navigation }) => {
+const SearchScreen = ({ route, navigation }) => {
     const { colors } = useTheme();
     const insets = useSafeAreaInsets();
     const { toggleFavorite, isFavorite } = useFavorites();
@@ -66,8 +66,12 @@ const SearchScreen = ({ navigation }) => {
     ].filter(Boolean).length;
 
     React.useEffect(() => {
+        // Appliquer la catégorie passée en paramètre
+        if (route?.params?.categoryId) {
+            setSelectedCategory(route.params.categoryId);
+        }
         handleSearch();
-    }, []);
+    }, [route?.params?.categoryId]);
 
     const handleSearch = useCallback(async () => {
         setLoading(true);
@@ -121,9 +125,14 @@ const SearchScreen = ({ navigation }) => {
         setLoading(false);
     }, [query, selectedCategory, selectedRegion, selectedVille, budgetMin, budgetMax, sortBy, urgentOnly]);
 
+    const handleSearchRef = useRef(handleSearch);
+    useEffect(() => {
+        handleSearchRef.current = handleSearch;
+    }, [handleSearch]);
+
     const handleCategorySelect = async (cat) => {
         setSelectedCategory(cat);
-        setTimeout(() => handleSearch(), 0);
+        setTimeout(() => handleSearchRef.current(), 0);
     };
 
     const resetFilters = () => {
@@ -133,7 +142,7 @@ const SearchScreen = ({ navigation }) => {
         setBudgetMax('');
         setSortBy('recent');
         setUrgentOnly(false);
-        setTimeout(handleSearch, 0);
+        setTimeout(() => handleSearchRef.current(), 0);
     };
 
     const currentRegionObj = regions.find(r => r.name === selectedRegion);
@@ -196,7 +205,7 @@ const SearchScreen = ({ navigation }) => {
                         returnKeyType="search"
                     />
                     {query.length > 0 && (
-                        <TouchableOpacity onPress={() => { setQuery(''); setTimeout(handleSearch, 0); }}>
+                        <TouchableOpacity onPress={() => { setQuery(''); setTimeout(() => handleSearchRef.current(), 0); }}>
                             <MaterialCommunityIcons name="close-circle" size={20} color={colors.textLight} />
                         </TouchableOpacity>
                     )}
@@ -251,7 +260,7 @@ const SearchScreen = ({ navigation }) => {
                                     key={r.id}
                                     label={r.name}
                                     active={selectedRegion === r.name}
-                                    onPress={() => { setSelectedRegion(r.name); setSelectedVille(''); setTimeout(handleSearch, 0); }}
+                                    onPress={() => { setSelectedRegion(r.name); setSelectedVille(''); setTimeout(() => handleSearchRef.current(), 0); }}
                                 />
                             ))}
                         </ScrollView>
@@ -268,14 +277,14 @@ const SearchScreen = ({ navigation }) => {
                                 <Chip
                                     label="Toutes"
                                     active={!selectedVille}
-                                    onPress={() => { setSelectedVille(''); setTimeout(handleSearch, 0); }}
+                                    onPress={() => { setSelectedVille(''); setTimeout(() => handleSearchRef.current(), 0); }}
                                 />
                                 {availableVilles.map((ville, idx) => (
                                     <Chip
                                         key={idx}
                                         label={ville}
                                         active={selectedVille === ville}
-                                        onPress={() => { setSelectedVille(ville); setTimeout(handleSearch, 0); }}
+                                        onPress={() => { setSelectedVille(ville); setTimeout(() => handleSearchRef.current(), 0); }}
                                     />
                                 ))}
                             </ScrollView>
@@ -336,7 +345,7 @@ const SearchScreen = ({ navigation }) => {
                                     label={s.label}
                                     active={sortBy === s.id}
                                     icon={s.icon}
-                                    onPress={() => { setSortBy(s.id); setTimeout(handleSearch, 0); }}
+                                    onPress={() => { setSortBy(s.id); setTimeout(() => handleSearchRef.current(), 0); }}
                                 />
                             ))}
                         </View>
@@ -346,7 +355,7 @@ const SearchScreen = ({ navigation }) => {
                     <View style={styles.filterSection}>
                         <TouchableOpacity
                             style={[styles.urgentToggle, urgentOnly && styles.urgentToggleActive]}
-                            onPress={() => { setUrgentOnly(!urgentOnly); setTimeout(handleSearch, 0); }}
+                            onPress={() => { setUrgentOnly(!urgentOnly); setTimeout(() => handleSearchRef.current(), 0); }}
                             activeOpacity={0.7}
                         >
                             <MaterialCommunityIcons

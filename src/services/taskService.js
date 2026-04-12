@@ -360,7 +360,7 @@ export const updateTask = async (taskId, data) => {
 // CHANGER LE STATUT D'UNE TÂCHE (OWNER ONLY)
 // Le propriétaire ne peut que annuler ou terminer
 // ===========================================
-export const updateTaskStatus = async (taskId, status, isAdmin = false) => {
+export const updateTaskStatus = async (taskId, status, isAdmin = false, cancelReason = null) => {
     try {
         const taskSnap = await getDoc(doc(db, TASKS_COLLECTION, taskId));
         if (!taskSnap.exists()) return { success: false, error: 'Tâche non trouvée' };
@@ -390,6 +390,9 @@ export const updateTaskStatus = async (taskId, status, isAdmin = false) => {
         }
 
         const updateData = { status, updatedAt: serverTimestamp() };
+        if (status === 'cancelled' && cancelReason) {
+            updateData.cancelReason = cancelReason;
+        }
 
         // --- LIBÉRATION / REMBOURSEMENT PAIEMENT ---
         // Aucune commission sur les tâches : le prestataire reçoit 100% du montant

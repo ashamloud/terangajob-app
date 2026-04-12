@@ -1,12 +1,13 @@
 // ===========================================
 // DepositScreen.js — TerangaJob
-// Recharge du portefeuille via Wave Checkout
+// Recharge du portefeuille via SenePay
+// Supporte : Wave, Orange Money, Free Money
 // ===========================================
 
 import React, { useState } from 'react';
 import {
     View, Text, StyleSheet, ScrollView, TextInput, Alert,
-    TouchableOpacity, ActivityIndicator, Linking, KeyboardAvoidingView, Platform,
+    TouchableOpacity, ActivityIndicator, Linking, KeyboardAvoidingView, Platform, Image,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -31,21 +32,25 @@ const DepositScreen = ({ navigation }) => {
             Alert.alert('Montant invalide', 'Le montant minimum est de 500 FCFA.');
             return;
         }
+        if (amountNum > 10000000) {
+            Alert.alert('Montant invalide', 'Le montant maximum est de 10 000 000 FCFA.');
+            return;
+        }
 
         setLoading(true);
         try {
-            const result = await rechargeWallet(user.uid, amountNum, 'wave');
+            const result = await rechargeWallet(user.uid, amountNum);
 
-            if (result.success && result.waveLaunchUrl) {
-                // Ouvrir Wave pour le paiement
-                const supported = await Linking.canOpenURL(result.waveLaunchUrl);
+            if (result.success && result.checkoutUrl) {
+                // Ouvrir la page de paiement SenePay dans le navigateur
+                const supported = await Linking.canOpenURL(result.checkoutUrl);
                 if (supported) {
-                    await Linking.openURL(result.waveLaunchUrl);
+                    await Linking.openURL(result.checkoutUrl);
                     setPaymentSent(true);
                     setLoading(false);
                 } else {
                     setLoading(false);
-                    Alert.alert('Erreur', 'Impossible d\'ouvrir Wave. Assurez-vous que l\'application Wave est installée.');
+                    Alert.alert('Erreur', 'Impossible d\'ouvrir la page de paiement.');
                 }
             } else {
                 setLoading(false);
@@ -57,7 +62,7 @@ const DepositScreen = ({ navigation }) => {
         }
     };
 
-    // Écran de confirmation après redirection Wave
+    // Écran de confirmation après redirection SenePay
     if (paymentSent) {
         return (
             <SafeAreaView style={styles.container} edges={['top']}>
@@ -75,8 +80,8 @@ const DepositScreen = ({ navigation }) => {
                     </View>
                     <Text style={styles.successTitle}>Paiement initié !</Text>
                     <Text style={styles.successDesc}>
-                        Finalisez le paiement dans l'application Wave.{"\n\n"}
-                        Votre portefeuille sera crédité automatiquement dès la confirmation du paiement.
+                        Finalisez le paiement sur la page SenePay en choisissant votre moyen de paiement (Wave, Orange Money, Free Money).{"\n\n"}
+                        Votre portefeuille sera crédité automatiquement dès la confirmation.
                     </Text>
 
                     <View style={styles.infoBox}>
@@ -118,21 +123,21 @@ const DepositScreen = ({ navigation }) => {
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
                 >
-                    {/* Wave Badge */}
-                    <View style={styles.waveBadge}>
-                        <View style={styles.waveBadgeIcon}>
-                            <MaterialCommunityIcons name="cellphone" size={24} color="#1BA0F6" />
+                    {/* SenePay Badge */}
+                    <View style={styles.senepayBadge}>
+                        <View style={styles.senepayBadgeIcon}>
+                            <MaterialCommunityIcons name="credit-card-check" size={24} color="#00B894" />
                         </View>
                         <View style={{ flex: 1 }}>
-                            <Text style={styles.waveBadgeTitle}>Paiement Wave</Text>
-                            <Text style={styles.waveBadgeDesc}>Sécurisé et instantané</Text>
+                            <Text style={styles.senepayBadgeTitle}>Paiement SenePay</Text>
+                            <Text style={styles.senepayBadgeDesc}>Wave · Orange Money · Free Money</Text>
                         </View>
                         <MaterialCommunityIcons name="shield-check" size={22} color={colors.success} />
                     </View>
 
                     <Text style={styles.stepTitle}>Montant à recharger</Text>
                     <Text style={styles.stepDesc}>
-                        Saisissez le montant puis validez. Vous serez redirigé vers Wave pour finaliser le paiement.
+                        Saisissez le montant puis validez. Vous serez redirigé vers SenePay pour choisir votre moyen de paiement.
                     </Text>
 
                     <Text style={styles.inputLabel}>Montant (FCFA)</Text>
@@ -160,6 +165,25 @@ const DepositScreen = ({ navigation }) => {
                         ))}
                     </View>
 
+                    {/* Moyens de paiement acceptés */}
+                    <View style={styles.methodsBox}>
+                        <Text style={styles.methodsTitle}>Moyens de paiement acceptés</Text>
+                        <View style={styles.methodsRow}>
+                            <View style={styles.methodChip}>
+                                <Image source={{ uri: 'https://www.google.com/s2/favicons?domain=wave.com&sz=128' }} style={styles.methodLogoSmall} />
+                                <Text style={styles.methodLabel}>Wave</Text>
+                            </View>
+                            <View style={styles.methodChip}>
+                                <Image source={{ uri: 'https://www.google.com/s2/favicons?domain=orange.sn&sz=128' }} style={styles.methodLogoSmall} />
+                                <Text style={styles.methodLabel}>Orange Money</Text>
+                            </View>
+                            <View style={styles.methodChip}>
+                                <Image source={{ uri: 'https://www.google.com/s2/favicons?domain=free.sn&sz=128' }} style={styles.methodLogoSmall} />
+                                <Text style={styles.methodLabel}>Free</Text>
+                            </View>
+                        </View>
+                    </View>
+
                     {/* Avantages */}
                     <View style={styles.benefitsBox}>
                         <View style={styles.benefitRow}>
@@ -171,8 +195,8 @@ const DepositScreen = ({ navigation }) => {
                             <Text style={styles.benefitText}>Transaction 100% sécurisée</Text>
                         </View>
                         <View style={styles.benefitRow}>
-                            <MaterialCommunityIcons name="receipt" size={18} color={colors.success} />
-                            <Text style={styles.benefitText}>Aucun reçu à fournir</Text>
+                            <MaterialCommunityIcons name="cellphone-check" size={18} color={colors.success} />
+                            <Text style={styles.benefitText}>Multi-opérateur : payez avec votre préféré</Text>
                         </View>
                     </View>
                 </ScrollView>
@@ -181,10 +205,10 @@ const DepositScreen = ({ navigation }) => {
             {/* Footer */}
             <View style={styles.footer}>
                 <Button
-                    title="Payer avec Wave"
+                    title="Payer avec SenePay"
                     onPress={handlePay}
                     loading={loading}
-                    icon="send"
+                    icon="credit-card-check"
                     fullWidth
                 />
             </View>
@@ -202,18 +226,18 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     backBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
     headerTitle: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
     scrollContent: { padding: 20, paddingBottom: 40 },
-    // Wave badge
-    waveBadge: {
+    // SenePay badge
+    senepayBadge: {
         flexDirection: 'row', alignItems: 'center', gap: 14,
         padding: 16, borderRadius: 14, borderWidth: 1.5,
-        borderColor: '#1BA0F6' + '40', backgroundColor: '#1BA0F6' + '08', marginBottom: 24,
+        borderColor: '#00B894' + '40', backgroundColor: '#00B894' + '08', marginBottom: 24,
     },
-    waveBadgeIcon: {
+    senepayBadgeIcon: {
         width: 44, height: 44, borderRadius: 22,
-        backgroundColor: '#1BA0F6' + '15', alignItems: 'center', justifyContent: 'center',
+        backgroundColor: '#00B894' + '15', alignItems: 'center', justifyContent: 'center',
     },
-    waveBadgeTitle: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, marginBottom: 2 },
-    waveBadgeDesc: { fontSize: 12, color: colors.textSecondary },
+    senepayBadgeTitle: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, marginBottom: 2 },
+    senepayBadgeDesc: { fontSize: 12, color: colors.textSecondary },
     // Content
     stepTitle: { fontSize: 20, fontWeight: '800', color: colors.textPrimary, marginBottom: 8 },
     stepDesc: { fontSize: 14, color: colors.textSecondary, lineHeight: 22, marginBottom: 24 },
@@ -231,6 +255,20 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
     quickBtnActive: { borderColor: colors.primary, backgroundColor: colors.primarySurface },
     quickBtnText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
     quickBtnTextActive: { color: colors.primary },
+    // Methods accepted
+    methodsBox: {
+        padding: 16, borderRadius: 12, backgroundColor: colors.white,
+        borderWidth: 1, borderColor: colors.border, marginBottom: 16,
+    },
+    methodsTitle: { fontSize: 13, fontWeight: '700', color: colors.textPrimary, marginBottom: 12 },
+    methodsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    methodChip: {
+        flexDirection: 'row', alignItems: 'center', gap: 6,
+        paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20,
+        backgroundColor: colors.background,
+    },
+    methodLogoSmall: { width: 18, height: 18, borderRadius: 4, resizeMode: 'contain' },
+    methodLabel: { fontSize: 12, fontWeight: '600', color: colors.textSecondary },
     // Benefits
     benefitsBox: {
         padding: 16, borderRadius: 12, backgroundColor: colors.success + '08',

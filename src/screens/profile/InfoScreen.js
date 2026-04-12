@@ -52,7 +52,7 @@ const INFO_CONTENT = {
             },
             {
                 title: '💰 4. Portefeuille et paiements',
-                content: 'Rechargez votre portefeuille via Wave, Orange Money ou PayDunya. Le montant de la tâche est bloqué en escrow (garanti) jusqu\'à la fin de la mission.\n\n⚠️ Vous devez avoir un solde suffisant pour publier une tâche.',
+                content: 'Rechargez votre portefeuille via Wave, Orange Money ou Free Money. Le montant de la tâche est bloqué en escrow (garanti) jusqu\'à la fin de la mission.\n\n⚠️ Vous devez avoir un solde suffisant pour publier une tâche.',
             },
             {
                 title: '✅ 5. Confirmation et paiement',
@@ -60,7 +60,7 @@ const INFO_CONTENT = {
             },
             {
                 title: '💸 6. Retraits',
-                content: 'Retirez vos gains vers Wave ou Orange Money.\n\n• Minimum de retrait : 1 000 FCFA\n• Maximum de retrait : 200 000 FCFA\n• Frais de retrait : 5% (plafond 10 000 F)\n• Délai : sous 24h ouvrées',
+                content: 'Retirez vos gains vers Wave, Orange Money, Free Money ou Expresso.\n\n• Minimum de retrait : 1 000 FCFA\n• Maximum de retrait : 200 000 FCFA\n• Frais de retrait : 5% (plafond 10 000 F)\n• Délai : Instantané ou sous 24h',
             },
             {
                 title: '🎁 7. Parrainage',
@@ -160,7 +160,7 @@ const INFO_CONTENT = {
             },
             {
                 title: 'Comment recharger mon portefeuille ?',
-                content: "Allez dans votre Profil → Mon portefeuille → Recharger. Vous pouvez payer via PayDunya (Wave, Orange Money, CB) ou par transfert Wave direct.",
+                content: "Allez dans votre Profil → Mon portefeuille → Recharger. Vous pouvez payer en toute sécurité via SenePay qui supporte Wave, Orange Money et Free Money.",
             },
             {
                 title: 'Comment me faire vérifier ?',

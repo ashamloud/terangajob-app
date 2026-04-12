@@ -1,6 +1,7 @@
 // ===========================================
 // WithdrawScreen.js — TerangaJob
 // Retrait du portefeuille en 2 étapes
+// Via SenePay Payout (Wave, OM, Free, Expresso)
 // ===========================================
 
 import React, { useState, useEffect } from 'react';
@@ -18,14 +19,20 @@ import { getAppConfig } from '../../services/appConfigService';
 
 const WITHDRAW_METHODS = [
     {
-        id: 'wave', label: 'Wave', desc: 'Transfert rapide vers Wave',
-        color: '#1BA0F6', icon: 'send',
-        logo: 'https://paydunya.com/refont/images/icon_pydu/partners/wave.png',
+        id: 'WAVE', label: 'Wave', desc: 'Transfert rapide vers Wave',
+        color: '#1BA0F6', logo: 'https://www.google.com/s2/favicons?domain=wave.com&sz=128',
     },
     {
-        id: 'orange_money', label: 'Orange Money', desc: 'Transfert vers Orange Money',
-        color: '#FF7900', icon: 'phone',
-        logo: 'https://paydunya.com/refont/images/icon_pydu/partners/om.png',
+        id: 'ORANGE_MONEY', label: 'Orange Money', desc: 'Transfert vers Orange Money',
+        color: '#FF7900', logo: 'https://www.google.com/s2/favicons?domain=orange.sn&sz=128',
+    },
+    {
+        id: 'FREE_MONEY', label: 'Free Money', desc: 'Transfert vers Free Money',
+        color: '#D4213D', logo: 'https://www.google.com/s2/favicons?domain=free.sn&sz=128',
+    },
+    {
+        id: 'EXPRESSO', label: 'Expresso', desc: 'Transfert vers Expresso',
+        color: '#009639', logo: 'https://www.google.com/s2/favicons?domain=expressotelecom.sn&sz=128',
     },
 ];
 
@@ -74,6 +81,9 @@ const WithdrawScreen = ({ navigation }) => {
         setStep(2);
     };
 
+    const selectedMethod = WITHDRAW_METHODS.find(m => m.id === method);
+    const methodLabel = selectedMethod?.label || method;
+
     const amountNum = parseFloat(amount || 0);
     const rawFee = Math.round(amountNum * (config.withdrawalFeeRate / 100));
     const fee = Math.min(rawFee, config.withdrawalFeeCap);
@@ -99,7 +109,7 @@ const WithdrawScreen = ({ navigation }) => {
 
         Alert.alert(
             'Confirmer le retrait',
-            `Retirer ${amountNum.toLocaleString()} F vers ${method === 'wave' ? 'Wave' : 'Orange Money'}\n\nFrais : ${fee.toLocaleString()} F\nVous recevrez : ${net.toLocaleString()} F\nNuméro : ${phone}`,
+            `Retirer ${amountNum.toLocaleString()} F vers ${methodLabel}\n\nFrais : ${fee.toLocaleString()} F\nVous recevrez : ${net.toLocaleString()} F\nNuméro : ${phone}`,
             [
                 { text: 'Annuler', style: 'cancel' },
                 {
@@ -112,7 +122,7 @@ const WithdrawScreen = ({ navigation }) => {
                             if (result.success) {
                                 Alert.alert(
                                     'Retrait effectué ! 💸',
-                                    `${(result.netAmount || net).toLocaleString()} FCFA envoyés vers ${method === 'wave' ? 'Wave' : 'Orange Money'} (${phone}).`,
+                                    `${(result.netAmount || net).toLocaleString()} FCFA envoyés vers ${methodLabel} (${phone}).`,
                                     [{ text: 'OK', onPress: () => navigation.goBack() }]
                                 );
                             } else {
@@ -188,12 +198,8 @@ const WithdrawScreen = ({ navigation }) => {
                                     onPress={() => setMethod(m.id)}
                                     activeOpacity={0.7}
                                 >
-                                    <View style={[styles.methodIcon, { backgroundColor: m.logo ? 'transparent' : m.color }]}>
-                                        {m.logo ? (
-                                            <Image source={{ uri: m.logo }} style={styles.methodLogo} resizeMode="contain" />
-                                        ) : (
-                                            <MaterialCommunityIcons name={m.icon} size={22} color="#FFFFFF" />
-                                        )}
+                                    <View style={styles.methodLogoContainer}>
+                                        <Image source={{ uri: m.logo }} style={styles.methodLogo} resizeMode="contain" />
                                     </View>
                                     <View style={{ flex: 1 }}>
                                         <Text style={[styles.methodName, method === m.id && { color: m.color }]}>{m.label}</Text>
@@ -209,8 +215,9 @@ const WithdrawScreen = ({ navigation }) => {
                             <View style={styles.infoBox}>
                                 <MaterialCommunityIcons name="information-outline" size={18} color={colors.info} />
                                 <Text style={styles.infoText}>
-                                    Retraits instantanés via Wave. Frais : 5% (plafond 10 000 F).{"\n"}
-                                    Min : 1 000 F • Max : 200 000 F.
+                                    Note : Le passage de l'argent de l'application vers votre compte externe nécessite des frais de traitement (frais d'opérateurs réseau et infrastructure SenePay).{"\n"}
+                                    Frais appliqués : {config.withdrawalFeeRate}% (plafond {config.withdrawalFeeCap.toLocaleString()} F).{"\n"}
+                                    Min : {config.minWithdrawal.toLocaleString()} F • Max : {config.maxWithdrawal.toLocaleString()} F.
                                 </Text>
                             </View>
                         </>
@@ -220,17 +227,27 @@ const WithdrawScreen = ({ navigation }) => {
                         <>
                             <Text style={styles.stepTitle}>Détails du retrait</Text>
 
+                            {/* Selected method reminder */}
+                            {selectedMethod && (
+                                <View style={[styles.selectedMethodBanner, { borderColor: selectedMethod.color + '40', backgroundColor: selectedMethod.color + '08' }]}>
+                                    <Image source={{ uri: selectedMethod.logo }} style={styles.selectedMethodLogoSmall} resizeMode="contain" />
+                                    <Text style={[styles.selectedMethodText, { color: selectedMethod.color }]}>
+                                        {selectedMethod.label}
+                                    </Text>
+                                </View>
+                            )}
+
                             <Text style={styles.inputLabel}>Montant à retirer (FCFA)</Text>
                             <TextInput
                                 style={styles.input}
-                                placeholder="Min. 1 000 FCFA"
+                                placeholder={`Min. ${config.minWithdrawal.toLocaleString()} FCFA`}
                                 placeholderTextColor={colors.textLight}
                                 value={amount}
                                 onChangeText={setAmount}
                                 keyboardType="numeric"
                             />
 
-                            <Text style={styles.inputLabel}>Numéro de téléphone ({method === 'wave' ? 'Wave' : 'Orange Money'})</Text>
+                            <Text style={styles.inputLabel}>Numéro de téléphone ({methodLabel})</Text>
                             <TextInput
                                 style={styles.input}
                                 placeholder="77 123 45 67"
@@ -250,7 +267,7 @@ const WithdrawScreen = ({ navigation }) => {
                                             <Text style={styles.feeValue}>{amountNum.toLocaleString()} F</Text>
                                         </View>
                                         <View style={styles.feeRow}>
-                                            <Text style={styles.feeLabel}>Frais (5%, max 10 000 F)</Text>
+                                            <Text style={styles.feeLabel}>Frais ({config.withdrawalFeeRate}%, max {config.withdrawalFeeCap.toLocaleString()} F)</Text>
                                             <Text style={[styles.feeValue, { color: colors.error }]}>-{fee.toLocaleString()} F</Text>
                                         </View>
                                         <View style={[styles.feeRow, styles.feeTotal]}>
@@ -324,11 +341,15 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
         padding: 16, borderRadius: 14, borderWidth: 1.5,
         borderColor: colors.border, backgroundColor: colors.white, marginBottom: 12,
     },
-    methodIcon: {
-        width: 44, height: 44, borderRadius: 22,
+    methodLogoContainer: {
+        width: 44, height: 44, borderRadius: 8,
+        backgroundColor: colors.background, padding: 4,
         alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
+        borderWidth: 1, borderColor: colors.border,
     },
-    methodLogo: { width: '100%', height: '100%' },
+    methodLogo: {
+        width: 32, height: 32, borderRadius: 4, resizeMode: 'contain',
+    },
     methodName: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, marginBottom: 2 },
     methodDesc: { fontSize: 12, color: colors.textSecondary },
     radioOuter: {
@@ -337,6 +358,14 @@ const getStyles = (colors, insets = { bottom: 0 }) => StyleSheet.create({
         alignItems: 'center', justifyContent: 'center',
     },
     radioInner: { width: 12, height: 12, borderRadius: 6 },
+    // Selected method banner (step 2)
+    selectedMethodBanner: {
+        flexDirection: 'row', alignItems: 'center', gap: 8,
+        paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10,
+        borderWidth: 1, marginBottom: 20,
+    },
+    selectedMethodLogoSmall: { width: 18, height: 18, borderRadius: 4, resizeMode: 'contain' },
+    selectedMethodText: { fontSize: 14, fontWeight: '700' },
     inputLabel: { fontSize: 14, fontWeight: '600', color: colors.textPrimary, marginBottom: 8, marginTop: 4 },
     input: {
         backgroundColor: colors.white, borderRadius: 12, padding: 14,

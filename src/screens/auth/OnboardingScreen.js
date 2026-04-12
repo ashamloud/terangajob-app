@@ -61,8 +61,8 @@ const OnboardingScreen = ({ navigation }) => {
             icon: 'shield-check',
             title: 'Fey bi sûr na, kénn du la lëf!',
             titleWo: 'Fey bi sûr na, kénn du la lëf!',
-            subtitle: 'Ton argent est bien gardé. Une fois le travail fini, tu reçois ton cash par Wave ou Orange Money sans souci.',
-            subtitleWo: 'Say fey ñu ko aar ba nga paré. Fey bi dinga ko jot ci Wave wala Orange Money, loolu sûr na.',
+            subtitle: 'Ton argent est bien gardé. Une fois le travail fini, tu reçois ton cash par Wave, Orange Money ou Free Money sans souci.',
+            subtitleWo: 'Say fey ñu ko aar ba nga paré. Fey bi dinga ko jot ci Wave, Orange Wala Free Money, loolu sûr na.',
             color: colors.success,
         },
     ];

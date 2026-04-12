@@ -99,14 +99,14 @@ const AppNavigator = () => {
     const renderContent = () => {
         if (!isAuthenticated) return <AuthNavigator />;
 
-        // Vérification email désactivée temporairement
-        // const isPasswordProvider = user?.providerData?.some(
-        //     (provider) => provider.providerId === 'password'
-        // );
-        //
-        // if (isPasswordProvider && !isEmailVerified) {
-        //     return <VerifyEmailScreen />;
-        // }
+        // Vérification email activée pour les comptes mot de passe
+        const isPasswordProvider = user?.providerData?.some(
+            (provider) => provider.providerId === 'password'
+        );
+
+        if (isPasswordProvider && !isEmailVerified) {
+            return <VerifyEmailScreen />;
+        }
 
         return <MainNavigator />;
     };
