@@ -15,7 +15,7 @@ if (!serviceAccountString || !newVersion) {
 const serviceAccount = JSON.parse(serviceAccountString);
 admin.initializeApp({
     credential: admin.credential.cert(serviceAccount),
-    storageBucket: "terangajob-f3024.appspot.com" // Default Firebase Storage bucket
+    storageBucket: "terangajob-f3024.firebasestorage.app" // Corrected bucket name
 });
 
 const db = admin.firestore();
