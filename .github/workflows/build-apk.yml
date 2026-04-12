@@ -74,6 +74,4 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           NEW_VERSION: ${{ env.VERSION }}
-          # On formate l'URL directe du fichier APK de la release (standard Github)
-          APK_URL: https://github.com/${{ github.repository }}/releases/download/v${{ env.VERSION }}/app.apk
         run: node scripts/publish-update.js
