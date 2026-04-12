@@ -51,9 +51,12 @@ jobs:
       - name: ⬇️ Installation des dépendances
         run: npm install
 
-      - name: 🔨 Compilation de l'APK (EAS Local)
-        # Utilise GitHub (gratuit) pour compiler au lieu des serveurs EAS payants
-        run: eas build -p android --profile preview --local --non-interactive --output app.apk
+      - name: 🔨 Compilation de l'APK (Serveurs EAS - Rapide)
+        # Utilise les serveurs d'Expo (très rapides) au lieu des serveurs lents de GitHub
+        run: |
+          eas build -p android --profile preview --non-interactive --wait
+          APK_URL=$(eas build:list --limit 1 --status finished --platform android --json --non-interactive | jq -r '.[0].artifacts.buildUrl')
+          wget -O app.apk "$APK_URL"
 
       - name: 🏷️ Extraction de la version
         id: get_version
