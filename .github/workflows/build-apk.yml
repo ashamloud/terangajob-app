@@ -38,7 +38,7 @@ jobs:
           token: ${{ secrets.EXPO_TOKEN }} # Essentiel pour récupérer la signature Android
 
       - name: ⬇️ Installation des dépendances
-        run: npm ci
+        run: npm install
 
       - name: 🔨 Compilation de l'APK (EAS Local)
         # Utilise GitHub (gratuit) pour compiler au lieu des serveurs EAS payants
