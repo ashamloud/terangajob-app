@@ -3,7 +3,7 @@
     "name": "TerangaJob",
     "slug": "terangajob",
     "scheme": "terangajob",
-    "version": "1.0.2",
+    "version": "1.0.12",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -70,7 +70,7 @@
             "usesCleartextTraffic": false
           },
           "ios": {
-             "useFrameworks": "static"
+            "useFrameworks": "static"
           }
         }
       ]
