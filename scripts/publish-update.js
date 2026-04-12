@@ -5,14 +5,14 @@ const FormData = require('form-data');
 
 // 1. Lire les variables d'environnement passées par GitHub Actions
 const serviceAccountString = process.env.FIREBASE_SERVICE_ACCOUNT;
-const newVersion = process.env.NEW_VERSION;
+const gitTagVersion = process.env.NEW_VERSION; // ex: 1.0.10 (tag git)
 
 // Credentials Cloudinary (déjà utilisés dans l'app pour les images)
 const CLOUDINARY_CLOUD_NAME = 'djyx3wvp9';
 const CLOUDINARY_API_KEY = '818771134377455';
 const CLOUDINARY_API_SECRET = process.env.CLOUDINARY_API_SECRET;
 
-if (!serviceAccountString || !newVersion) {
+if (!serviceAccountString || !gitTagVersion) {
     console.error("❌ Variables d'environnement manquantes (FIREBASE_SERVICE_ACCOUNT, NEW_VERSION)");
     process.exit(1);
 }
@@ -75,35 +75,36 @@ async function uploadToCloudinary(filePath, version) {
 
 async function run() {
     try {
-        console.log(`🚀 Mise à jour de la version vers ${newVersion}...`);
+        console.log(`🚀 Publication de la version git tag: ${gitTagVersion}...`);
 
-        let apkUrl;
+        // Récupèrer les métadonnées de la dernière build EAS
+        const { execSync } = require('child_process');
+        const easOutput = execSync('eas build:list --limit 1 --status finished --platform android --json --non-interactive').toString();
+        const builds = JSON.parse(easOutput);
+        const latestBuild = builds[0];
 
-        if (CLOUDINARY_API_SECRET && fs.existsSync('app.apk')) {
-            console.log(`⏳ Upload de app.apk vers Cloudinary...`);
-            apkUrl = await uploadToCloudinary('app.apk', newVersion);
-            console.log(`✅ APK uploadé sur Cloudinary ! URL: ${apkUrl}`);
-        } else {
-            // Fallback : utiliser le lien EAS de la dernière build
-            const { execSync } = require('child_process');
-            console.log(`⏳ Récupération du lien EAS de la dernière build...`);
-            const easOutput = execSync('eas build:list --limit 1 --status finished --platform android --json --non-interactive').toString();
-            const builds = JSON.parse(easOutput);
-            apkUrl = builds[0]?.artifacts?.buildUrl;
-            if (!apkUrl) throw new Error('Impossible de récupérer le lien EAS');
-            console.log(`✅ Lien EAS récupéré: ${apkUrl}`);
-        }
+        if (!latestBuild) throw new Error('Aucune build EAS trouvée');
 
-        // Mettre à jour Firestore
+        // Utiliser la VRAIE version de l'APK compilé (pas le tag git)
+        const apkUrl = latestBuild.artifacts?.buildUrl;
+        const appVersion = latestBuild.appVersion; // ex: "1.0.2" - la vraie version dans l'APK
+
+        if (!apkUrl) throw new Error('Impossible de récupérer le lien EAS');
+        if (!appVersion) throw new Error('Impossible de récupérer la version EAS');
+
+        console.log(`✅ Build EAS trouvé: version=${appVersion}, url=${apkUrl}`);
+
+        // Mettre à jour Firestore avec la vraie version de l'APK
         const docRef = db.collection('settings').doc('appVersion');
         await docRef.set({
-            minVersion: newVersion,
+            minVersion: appVersion, // CORRECT: version réelle de l'APK
             apkUrl: apkUrl,
+            gitTag: gitTagVersion, // Garder le tag git pour référence
             updatedAt: admin.firestore.FieldValue.serverTimestamp()
         }, { merge: true });
 
         console.log(`✅ Base de données mise à jour !`);
-        console.log(`👉 minVersion: ${newVersion}`);
+        console.log(`👉 minVersion: ${appVersion} (version APK réelle)`);
         console.log(`👉 apkUrl: ${apkUrl}`);
         process.exit(0);
     } catch (error) {
