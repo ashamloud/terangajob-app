@@ -182,19 +182,19 @@ const HomeScreen = ({ navigation }) => {
                         ))}
                     </View>
 
-                    {/* Barre de recherche */}
-                    <TouchableOpacity
+                    {/* Barre de recherche — masqué à la demande */}
+                    {/* <TouchableOpacity
                         style={styles.searchBar}
                         onPress={() => navigation.navigate('Search')}
                     >
                         <MaterialCommunityIcons name="magnify" size={20} color={colors.textLight} />
                         <Text style={styles.searchPlaceholder}>{i18n.t('search.placeholder')}</Text>
-                    </TouchableOpacity>
+                    </TouchableOpacity> */}
                 </>
             )}
 
-            {/* Catégories — visible partout */}
-            <View style={styles.section}>
+            {/* Catégories — masqué à la demande */}
+            {/* <View style={styles.section}>
                 <View style={styles.sectionHeader}>
                     <Text style={styles.sectionTitle}>{i18n.t('home.categories')}</Text>
                     <TouchableOpacity onPress={() => navigation.navigate('Search')}>
@@ -217,7 +217,7 @@ const HomeScreen = ({ navigation }) => {
                         </TouchableOpacity>
                     ))}
                 </ScrollView>
-            </View>
+            </View> */}
 
             {/* Titre tâches récentes */}
             <View style={styles.section}>
