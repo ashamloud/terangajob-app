@@ -5,10 +5,9 @@ const path = require('path');
 // 1. Lire les variables d'environnement passées par GitHub Actions
 const serviceAccountString = process.env.FIREBASE_SERVICE_ACCOUNT;
 const newVersion = process.env.NEW_VERSION;
-const apkUrl = process.env.APK_URL;
 
-if (!serviceAccountString || !newVersion || !apkUrl) {
-    console.error("❌ Variables d'environnement manquantes (FIREBASE_SERVICE_ACCOUNT, NEW_VERSION, APK_URL)");
+if (!serviceAccountString || !newVersion) {
+    console.error("❌ Variables d'environnement manquantes (FIREBASE_SERVICE_ACCOUNT, NEW_VERSION)");
     process.exit(1);
 }
 
